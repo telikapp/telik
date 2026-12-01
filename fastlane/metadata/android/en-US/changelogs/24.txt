@@ -1,1 +1,2 @@
 Sleep timer next to the clock: 30, 60 or 90 minutes. A warning shows one minute before the end, and OK adds 30 minutes.
+AI agents can set, read and cancel the same timer.

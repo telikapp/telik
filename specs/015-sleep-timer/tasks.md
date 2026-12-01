@@ -24,10 +24,10 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 4: Agents (US4) - pull request 2
 
-- [ ] T030 [US4] Move `power` to a tool with no Android code and add `timer` and `cancel_timer`. `mcp/PowerTool.kt`, `mcp/TvTools.kt`
-- [ ] T031 [US4] Add unit tests: set, read, cancel, wrong values, TV in standby, no access, and 401 with no change of the timer. `mcp/PowerToolTest.kt` in `app/src/test`
-- [ ] T032 [US4] Update `docs/MCP.md` and the changelog.
-- [ ] T033 Unit tests, release build and lint pass on the Mac.
+- [x] T030 [US4] Move `power` to a tool with no Android code and add `timer` and `cancel_timer`. `mcp/PowerTool.kt`, `mcp/TvTools.kt`
+- [x] T031 [US4] Add unit tests: set, read, cancel, wrong values, TV in standby, no access, and 401 with no change of the timer. `mcp/PowerToolTest.kt` in `app/src/test`
+- [x] T032 [US4] Update `docs/MCP.md` and the changelog.
+- [x] T033 Unit tests, release build and lint pass on the Mac.
 
 ## Phase 5: Checks on the TV (open)
 
