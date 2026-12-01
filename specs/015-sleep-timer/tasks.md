@@ -20,7 +20,7 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 - [x] T020 Add the strings in three languages, the changelog (English and Russian) and the README lines.
 - [x] T021 Unit tests, release build and lint pass on the Mac.
-- [ ] T022 Merge `origin/main` after the Recent row fix (spec 014) is in it. Run T021 again.
+- [x] T022 Merge `origin/main` after the Recent row fix (spec 014) is in it. Run T021 again.
 
 ## Phase 4: Agents (US4) - pull request 2
 
