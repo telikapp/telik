@@ -6,20 +6,20 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 1: The timer (US1, US3) - pull request 1
 
-- [ ] T001 [US1] Add the pure rules: choices, start, extend, cancel, end, retry, standby, save and restore. `sleep/SleepTimer.kt`
-- [ ] T002 [US1] Add unit tests: start, extend, cancel, end, retry, manual standby, restart of the TV, restart of Telik. `sleep/SleepTimerTest.kt` in `app/src/test`
-- [ ] T003 [US1] Add the Android part: clock, handler, storage, standby action, `ACTION_SCREEN_OFF`. `sleep/SleepTimerHost.kt`
-- [ ] T004 [US3] Restore the timer when the accessibility service connects. `remote/input/RemoteAccessibilityService.kt`
-- [ ] T005 [US1] Add the pill with the minutes, and the message when accessibility access is off. `launcher/LauncherActivity.kt`, `launcher/ui/HomeScreen.kt`
+- [x] T001 [US1] Add the pure rules: choices, start, extend, cancel, end, retry, standby, save and restore. `sleep/SleepTimer.kt`
+- [x] T002 [US1] Add unit tests: start, extend, cancel, end, retry, manual standby, restart of the TV, restart of Telik. `sleep/SleepTimerTest.kt` in `app/src/test`
+- [x] T003 [US1] Add the Android part: clock, handler, storage, standby action, `ACTION_SCREEN_OFF`. `sleep/SleepTimerHost.kt`
+- [x] T004 [US3] Restore the timer when the accessibility service connects. `remote/input/RemoteAccessibilityService.kt`
+- [x] T005 [US1] Add the pill with the minutes, and the message when accessibility access is off. `launcher/LauncherActivity.kt`, `launcher/ui/HomeScreen.kt`
 
 ## Phase 2: The warning (US2) - pull request 1
 
-- [ ] T010 [US2] Add the warning window with the countdown, OK and Back. `sleep/SleepWarning.kt`
+- [x] T010 [US2] Add the warning window with the countdown, OK and Back. `sleep/SleepWarning.kt`
 
 ## Phase 3: Finish pull request 1
 
-- [ ] T020 Add the strings in three languages, the changelog (English and Russian) and the README lines.
-- [ ] T021 Unit tests, release build and lint pass on the Mac.
+- [x] T020 Add the strings in three languages, the changelog (English and Russian) and the README lines.
+- [x] T021 Unit tests, release build and lint pass on the Mac.
 - [ ] T022 Merge `origin/main` after the Recent row fix (spec 014) is in it. Run T021 again.
 
 ## Phase 4: Agents (US4) - pull request 2
