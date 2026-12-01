@@ -106,11 +106,27 @@ Provider rows and keys. The `recipe` tool gives the tested steps.
 | `media` | Now playing, and play, pause, seek, skip, next |
 | `tv_rows` | Watch Next, preview programs and channels of the TV Provider |
 | `recipe` | Tested steps for YouTube, KinoPub and Apple TV |
-| `power` | Status, standby (off) and on |
+| `power` | Status, standby (off), on, and the sleep timer (`timer`, `cancel_timer`) |
 | `debug` | `dumpsys` and `logcat` over the adb port of the TV. Needs network debugging |
 
 The action tools wait until the screen is quiet (300 ms, at most 2 s). Their answer has the screen version `v`
 and the current app. The node ids are valid until the next `screen` or `find`.
+
+### Sleep timer
+
+The `power` tool uses the same sleep timer as the Home screen. Example: "turn the TV off in an hour".
+
+| Call | Answer |
+|------|--------|
+| `{"action": "timer", "minutes": 60}` | `sleep timer: 60 min left` |
+| `{"action": "status"}` | `power: on; sleep timer: 47 min left` |
+| `{"action": "cancel_timer"}` | `sleep timer: off` |
+
+- `minutes` is from 1 to 480. A new timer replaces the old one.
+- The timer starts only while the TV is on. Standby and a restart of the TV end it.
+- `off` turns the TV off at once. With `minutes` it gives an error and does nothing.
+- One minute before the end, the TV shows a warning. OK on the remote adds 30 minutes.
+- The timer needs the same token as all other tools.
 
 ## What each tool needs
 
@@ -120,5 +136,5 @@ and the current app. The node ids are valid until the next `screen` or `find`.
 | `media` | Telik notification access |
 | `tv_rows` | The TV listings permission. Apps show only rows that a launcher can read |
 | `debug` | Network debugging on the TV and one approval of the Telik adb key |
-| `power` | Telik accessibility access for standby |
+| `power` | Telik accessibility access for standby and the sleep timer |
 | `apps`, `app_info`, `launch`, `open`, `search`, `recipe` | Nothing more |

@@ -31,6 +31,7 @@ import io.github.henry753951.airplayremote.launcher.AppRepository
 import io.github.henry753951.airplayremote.launcher.NowPlayingListener
 import io.github.henry753951.airplayremote.launcher.TvListings
 import io.github.henry753951.airplayremote.remote.input.RemoteAccessibilityService
+import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -80,8 +81,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
                 "seconds?" to "integer:skip by, minus to go back", "package?" to "string:session, default the active one"), action = true) { a -> media(a) },
         McpTool("tv_rows", "TV Provider rows of apps: watch_next, preview (home channels' programs) or channels, with the intent uri for open.",
             listOf("kind?" to "enum(watch_next|preview|channels):default watch_next", "package?" to "string", "max?" to "integer:default 20")) { a -> tvRows(a.strOrNull("kind") ?: "watch_next", a.strOrNull("package"), a.intOrNull("max") ?: 20) },
-        McpTool("power", "TV power: status, off (standby, network stays on if the TV allows it) or on.",
-            listOf("action?" to "enum(status|on|off):default status"), action = true) { a -> power(a.strOrNull("action") ?: "status") },
+        powerTool(SleepTimerHost.get(context), ::power),
         McpTool("recipe", "Tested steps for an app (YouTube, KinoPub, Apple TV): find and play content, pause, seek, now playing.",
             listOf("package?" to "string:no package: list")) { a -> ToolResult(Recipes.text(a.strOrNull("package"))) },
         McpTool("debug", "adb data of the TV for debug: activity, window, media or logcat of a package. Needs network debugging.",
@@ -96,7 +96,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
     // ---- Screen ----
 
     private fun service(): RemoteAccessibilityService = RemoteAccessibilityService.instance
-        ?: throw ToolError("Telik accessibility access is off. Turn it on in the TV settings: Accessibility > Telik.")
+        ?: throw ToolError(NO_ACCESSIBILITY)
 
     private fun setViewIds(s: AccessibilityService, on: Boolean) {
         val info = s.serviceInfo ?: return
@@ -559,15 +559,15 @@ class TvTools(private val context: Context, private val events: TvEvents) {
     private fun powerState() = if (powerManager.isInteractive) "on" else "standby"
 
     /** As the TV tile of Apple Home (TvAccessory): off is the lock screen action, on is a wake lock. */
-    private fun power(action: String): ToolResult {
+    private fun power(action: String): String {
         when (action) {
-            "status" -> return ToolResult("power: ${powerState()}")
+            "status" -> return "power: ${powerState()}"
             "off" -> {
-                if (!powerManager.isInteractive) return ToolResult("power: standby already")
+                if (!powerManager.isInteractive) return "power: standby already"
                 if (!onMain { service().performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) }) throw ToolError("the TV refused standby")
             }
             "on" -> {
-                if (powerManager.isInteractive) return ToolResult("power: on already")
+                if (powerManager.isInteractive) return "power: on already"
                 onMain { wake() }
             }
             else -> throw ToolError("unknown power action: $action")
@@ -575,7 +575,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
         val want = action == "on"
         val start = SystemClock.uptimeMillis()
         while (powerManager.isInteractive != want && SystemClock.uptimeMillis() - start < POWER_WAIT_MS) SystemClock.sleep(200)
-        return ToolResult("power: ${powerState()} after ${SystemClock.uptimeMillis() - start} ms")
+        return "power: ${powerState()} after ${SystemClock.uptimeMillis() - start} ms"
     }
 
     @Suppress("DEPRECATION")
