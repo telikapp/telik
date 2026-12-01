@@ -33,6 +33,8 @@ import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.launcher.ui.HomeScreen
 import io.github.henry753951.airplayremote.launcher.ui.HomeState
 import io.github.henry753951.airplayremote.launcher.ui.InputEntry
+import io.github.henry753951.airplayremote.sleep.SleepTimer
+import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import io.github.henry753951.airplayremote.ui.TvHomeEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -130,6 +132,7 @@ class LauncherActivity : ComponentActivity() {
                 onInput = ::openInput,
                 onSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
                 onSearch = { open(Intent("android.search.action.GLOBAL_SEARCH")) },
+                onSleep = ::nextSleep,
                 onMakeDefault = ::requestHome,
                 onRestoreOld = ::restoreOldHome,
                 onToggleGlass = ::toggleGlass,
@@ -155,6 +158,7 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
         }
+        lifecycleScope.launch { SleepTimerHost.get(this@LauncherActivity).end.collect { state = state.copy(sleepEnd = it) } }
         lifecycleScope.launch { store.launches.collect { launches = it; rebuild() } }
         lifecycleScope.launch { Installs.flow(this@LauncherActivity).collect { state = state.copy(installs = it) } }
         lifecycleScope.launch {
@@ -447,6 +451,13 @@ class LauncherActivity : ComponentActivity() {
         Toast.makeText(this, R.string.home_restored, Toast.LENGTH_LONG).show()
         state = state.copy(menuOpen = false)
         refreshDefault()
+    }
+
+    /** Spec 015: the next choice of the sleep timer. Standby needs the accessibility service. */
+    private fun nextSleep() {
+        if (SleepTimerHost.get(this).next() != SleepTimer.Start.NO_ACCESS) return
+        Toast.makeText(this, R.string.sleep_needs_access, Toast.LENGTH_LONG).show()
+        open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     private fun toggleGlass() {

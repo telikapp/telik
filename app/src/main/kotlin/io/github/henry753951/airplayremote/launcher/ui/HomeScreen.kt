@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateMapOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import io.github.henry753951.airplayremote.sleep.SleepTimer
 import io.github.henry753951.airplayremote.ui.accent
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
@@ -165,6 +167,8 @@ data class HomeState(
     val installs: List<io.github.henry753951.airplayremote.launcher.Install> = emptyList(),
     /** 005 T058: preview programs of app channels, for the Top Shelf of a focused app. */
     val previews: Map<String, List<io.github.henry753951.airplayremote.launcher.PreviewItem>> = emptyMap(),
+    /** 015: the end of the sleep timer in time since the boot, or null without a timer. */
+    val sleepEnd: Long? = null,
 )
 
 
@@ -191,6 +195,7 @@ internal fun HomeScreen(
     onInput: (String) -> Unit,
     onSettings: () -> Unit,
     onSearch: () -> Unit,
+    onSleep: () -> Unit,
     onMakeDefault: () -> Unit,
     onRestoreOld: () -> Unit,
     onToggleGlass: () -> Unit,
@@ -339,6 +344,7 @@ internal fun HomeScreen(
                         Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
                         Pill(Icons.Default.Home, stringResource(R.string.home_entry_home), fancy, pillFocus, iconOnly = true) { onMenu(true) }
                       }
+                        SleepPill(state.sleepEnd, fancy, focusOn, onSleep)
                         Clock(weather, fancy, weatherFocus)
                     }
 
@@ -841,6 +847,26 @@ private fun Clock(weather: State<io.github.henry753951.airplayremote.weather.Wea
             maxLines = 1, softWrap = false,
         )
     }
+}
+
+/** 015: each OK is the next choice. It shows the minutes that remain, and its focus shows the choices in the title area. */
+@Composable
+private fun SleepPill(end: Long?, fancy: Boolean, onFocused: (FocusInfo) -> Unit, onClick: () -> Unit) {
+    val title = stringResource(R.string.sleep_title)
+    val (a, b, c) = SleepTimer.CHOICES
+    val info = FocusInfo(title, stringResource(R.string.sleep_hint, a, b, c))
+    val left by produceState(end?.let { SleepTimer.minutesLeft(it, android.os.SystemClock.elapsedRealtime()) }, end) {
+        while (true) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            value = end?.let { SleepTimer.minutesLeft(it, now) }
+            delay(SleepTimer.nextMinuteIn(end ?: break, now))
+        }
+    }
+    val minutes = left
+    Pill(
+        Icons.Default.Bedtime, if (minutes == null) title else stringResource(R.string.sleep_left, minutes), fancy,
+        { onFocused(info) }, iconOnly = minutes == null, onClick = onClick,
+    )
 }
 
 /** The name of a favorite for the title of its menu. */

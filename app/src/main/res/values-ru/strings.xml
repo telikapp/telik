@@ -429,4 +429,10 @@
     <string name="tv_language">Язык Телика</string>
     <string name="tv_language_desc">Телик может говорить на другом языке, чем телевизор.</string>
     <string name="tv_language_system">Как у телевизора</string>
+    <string name="sleep_title">Таймер сна</string>
+    <string name="sleep_hint">Нажимайте OK: %1$d, %2$d, %3$d минут, выключено</string>
+    <string name="sleep_left">%1$d мин</string>
+    <string name="sleep_warning">Телевизор уснёт через %1$d с</string>
+    <string name="sleep_warning_hint">OK: ещё %1$d минут · Назад: скрыть</string>
+    <string name="sleep_needs_access">Чтобы выключить телевизор, Телику нужен доступ к специальным возможностям. Включите «Телик» в этих настройках.</string>
 </resources>

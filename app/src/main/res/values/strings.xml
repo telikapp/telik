@@ -429,4 +429,10 @@
     <string name="tv_language">Language of Telik</string>
     <string name="tv_language_desc">Telik can use another language than the TV.</string>
     <string name="tv_language_system">As the TV</string>
+    <string name="sleep_title">Sleep timer</string>
+    <string name="sleep_hint">Press OK: %1$d, %2$d, %3$d minutes, off</string>
+    <string name="sleep_left">%1$d min</string>
+    <string name="sleep_warning">The TV goes to sleep in %1$d s</string>
+    <string name="sleep_warning_hint">OK: %1$d more minutes · Back: close</string>
+    <string name="sleep_needs_access">To turn the TV off, Telik needs accessibility access. Turn on Telik in the accessibility settings.</string>
 </resources>
