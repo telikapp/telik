@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.geometry.Offset
 import io.github.henry753951.airplayremote.launcher.Ambient
+import io.github.henry753951.airplayremote.launcher.ArtKey
 import io.github.henry753951.airplayremote.launcher.Recent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -589,7 +590,7 @@ private data class FocusInfo(
     val title: String,
     val subtitle: String,
     val pkg: String? = null,
-    val activity: String? = null,
+    val artKey: ArtKey? = null,
     val entry: TvHomeEntry? = null,
     /** Art of a focused program (US5): the Top Shelf shows it large. */
     val art: android.graphics.Bitmap? = null,
@@ -663,8 +664,7 @@ private fun Backdrop(
     val large = rememberLargePoster(info?.artUri)
     val npArt = info?.art?.let { large ?: it } ?: shelf?.let { shelfLarge ?: shelfCard?.bitmap } ?: playing
     val pkg = info?.pkg
-    val activity = info?.activity
-    val appColor = if (pkg != null && activity != null) rememberArt(pkg, activity).value?.color else null
+    val appColor = rememberArt(info?.artKey).value?.color
     val target = when {
         info?.art != null -> info.artColor?.let { Color(it) }
         shelf != null && shelfCard != null -> shelfCard.color?.let { Color(it) }
@@ -909,9 +909,12 @@ private fun WatchNextCard(item: WatchNextItem, fancy: Boolean, modifier: Modifie
     }
     val subtitle = listOfNotNull(episode, item.episodeTitle, appLabel).joinToString(" · ")
     val p = poster
+    var focused by remember { mutableStateOf(false) }
+    val info = FocusInfo(item.title, subtitle, art = p?.bitmap, artColor = p?.color, artUri = item.artUri)
+    ReportChange(info, { focused }, onFocused)
     FocusTile(
-        fancy, modifier.size(TileW, TileH), false,
-        { onFocused(FocusInfo(item.title, subtitle, art = p?.bitmap, artColor = p?.color, artUri = item.artUri)) },
+        fancy, modifier.onFocusChanged { focused = it.hasFocus }.size(TileW, TileH), false,
+        { onFocused(info) },
         onClick, null, grow = FocusGrow,
         glow = p?.color?.let { Color(it) } ?: Color.Black,
     ) {
@@ -938,9 +941,12 @@ private fun WatchNextCard(item: WatchNextItem, fancy: Boolean, modifier: Modifie
 private fun InstallTile(install: io.github.henry753951.airplayremote.launcher.Install, fancy: Boolean, onFocused: (FocusInfo) -> Unit) {
     val label = install.label ?: rememberAppLabel(install.packageName) ?: install.packageName
     val subtitle = stringResource(R.string.home_installing_progress, (install.progress * 100).toInt())
+    var focused by remember { mutableStateOf(false) }
+    val info = FocusInfo(label, subtitle)
+    ReportChange(info, { focused }, onFocused)
     FocusTile(
-        fancy, Modifier.size(TileW, TileH), false,
-        { onFocused(FocusInfo(label, subtitle)) },
+        fancy, Modifier.onFocusChanged { focused = it.hasFocus }.size(TileW, TileH), false,
+        { onFocused(info) },
         {}, null, grow = FocusGrow,
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF1C1F26)), contentAlignment = Alignment.Center) {
@@ -990,14 +996,16 @@ private fun AppTileView(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val art by rememberArt(app.packageName, app.activity)
+    val art by rememberArt(app.artKey)
     var focused by remember { mutableStateOf(false) }
+    val info = FocusInfo(app.label, "", app.packageName, app.artKey)
+    ReportChange(info, { focused }, onFocused)
     Column(Modifier.onFocusChanged { focused = it.hasFocus }, horizontalAlignment = Alignment.CenterHorizontally) {
         FocusTile(
             fancy = fancy,
             modifier = modifier.size(TileW, TileH),
             selected = selected,
-            onFocused = { onFocused(FocusInfo(app.label, "", app.packageName, app.activity)) },
+            onFocused = { onFocused(info) },
             onClick = onClick,
             onLongClick = onLongClick,
             grow = FocusGrow,
