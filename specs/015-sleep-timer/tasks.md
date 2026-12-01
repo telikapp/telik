@@ -29,7 +29,7 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [ ] T032 [US4] Update `docs/MCP.md` and the changelog.
 - [ ] T033 Unit tests, release build and lint pass on the Mac.
 
-## Phase 5: Checks on the TV (open: the owner watches a series)
+## Phase 5: Checks on the TV (open)
 
 - [ ] T040 [US1] The pill: position, focus from the other pills and from the tiles, 30, 60, 90, off, and the minutes.
 - [ ] T041 [US1] The TV goes to standby at the end with a video in YouTube, KinoPub, Apple TV and an HDMI input.
