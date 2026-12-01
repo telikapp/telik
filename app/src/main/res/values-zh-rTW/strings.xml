@@ -397,4 +397,10 @@
     <string name="tv_language">Telik 語言</string>
     <string name="tv_language_desc">Telik 可使用與電視不同的語言。</string>
     <string name="tv_language_system">與電視相同</string>
+    <string name="sleep_title">睡眠定時器</string>
+    <string name="sleep_hint">按 OK 切換：%1$d、%2$d、%3$d 分鐘、關閉</string>
+    <string name="sleep_left">%1$d 分鐘</string>
+    <string name="sleep_warning">電視將在 %1$d 秒後進入睡眠</string>
+    <string name="sleep_warning_hint">OK：延長 %1$d 分鐘 · 返回：關閉提示</string>
+    <string name="sleep_needs_access">Telik 需要無障礙存取權才能關閉電視。請在無障礙設定中開啟 Telik。</string>
 </resources>

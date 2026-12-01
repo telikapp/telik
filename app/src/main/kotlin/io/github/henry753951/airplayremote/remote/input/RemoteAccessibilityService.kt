@@ -41,6 +41,7 @@ open class RemoteAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         dev.tvhomekit.HomeKitService.start(this)
+        io.github.henry753951.airplayremote.sleep.SleepTimerHost.get(this).restore()
         menuBindingButton = RemoteIdentityStore.getMenuButtonBinding(this)
         Log.i(TAG, "RemoteAccessibilityService connected, menuBindingButton=$menuBindingButton")
 
