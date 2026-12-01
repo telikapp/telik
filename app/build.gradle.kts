@@ -89,6 +89,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Spec 014: the Compose runtime calls android.os.Trace, which is a stub in JVM tests.
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     buildFeatures {
         compose = true
         prefab = true
