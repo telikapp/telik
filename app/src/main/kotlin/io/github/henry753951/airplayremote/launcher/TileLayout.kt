@@ -7,7 +7,12 @@ data class AppTile(
     val activity: String,
     val installedMillis: Long = 0,
     val updatedMillis: Long = 0,
-)
+) {
+    val artKey: ArtKey get() = ArtKey(packageName, activity, updatedMillis)
+}
+
+/** Names one version of the art of an app (014): an update or another main activity can change the art. */
+data class ArtKey(val packageName: String, val activity: String, val updatedMillis: Long)
 
 /** Order and hidden flags as stored on the TV. */
 data class HomeLayout(val order: List<String> = emptyList(), val hidden: Set<String> = emptySet())
