@@ -36,6 +36,21 @@ class AncsTest {
         Ancs.getAttributes(0x12345678L, titleMax = 64, messageMax = 256),
     )
 
+    @Test fun buildsGetAttributesWithActionLabels() {
+        val b = Ancs.getAttributes(1, actions = true)
+        assertArrayEquals(bytes(6, 7), b.copyOfRange(b.size - 2, b.size))
+        assertEquals(5, Ancs.count(actions = true))
+    }
+
+    @Test fun readsTheActionLabels() {
+        val r = Ancs.AttributeReader().apply { expected = 5 }
+        val a = bytes(0, 9, 0, 0, 0) + attr(0, "com.apple.mobilephone") + attr(1, "Мама") + attr(3, "Входящий") +
+            attr(6, "Ответить") + attr(7, "Отклонить")
+        val n = r.feed(a)!!
+        assertEquals("Ответить", n.positive)
+        assertEquals("Отклонить", n.negative)
+    }
+
     @Test fun buildsPerformAction() =
         assertArrayEquals(bytes(2, 5, 0, 0, 0, 1), Ancs.performAction(5, Ancs.ACTION_NEGATIVE))
 

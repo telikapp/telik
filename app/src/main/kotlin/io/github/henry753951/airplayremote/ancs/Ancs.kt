@@ -27,6 +27,10 @@ object Ancs {
     const val ATTR_TITLE = 1
     const val ATTR_SUBTITLE = 2
     const val ATTR_MESSAGE = 3
+    const val ATTR_POSITIVE_LABEL = 6
+    const val ATTR_NEGATIVE_LABEL = 7
+
+    const val CATEGORY_INCOMING_CALL = 1
 
     const val ACTION_POSITIVE = 0
     const val ACTION_NEGATIVE = 1
@@ -43,19 +47,34 @@ object Ancs {
     }
 
     /** The attributes of one notification. A missing attribute is an empty string. */
-    data class Notification(val uid: Long, val app: String, val title: String, val message: String)
+    data class Notification(
+        val uid: Long,
+        val app: String,
+        val title: String,
+        val message: String,
+        val positive: String = "",
+        val negative: String = "",
+    )
 
     fun parseEvent(b: ByteArray): Event? {
         if (b.size < 8) return null
         return Event(b.u8(0), b.u8(1), b.u8(2), b.u8(3), b.u32(4))
     }
 
-    /** The Control Point command that asks for the app, the title and the message of [uid]. */
-    fun getAttributes(uid: Long, titleMax: Int = 64, messageMax: Int = 256): ByteArray =
-        byteArrayOf(CMD_GET_NOTIFICATION_ATTRIBUTES.toByte()) + uid.le32() +
+    /**
+     * The Control Point command that asks for the app, the title and the message of [uid]. With [actions], it also asks
+     * for the labels of the two actions. [count] gives the number of attributes in the answer.
+     */
+    fun getAttributes(uid: Long, actions: Boolean = false, titleMax: Int = 64, messageMax: Int = 256): ByteArray {
+        var b = byteArrayOf(CMD_GET_NOTIFICATION_ATTRIBUTES.toByte()) + uid.le32() +
             byteArrayOf(ATTR_APP.toByte()) +
             byteArrayOf(ATTR_TITLE.toByte()) + titleMax.le16() +
             byteArrayOf(ATTR_MESSAGE.toByte()) + messageMax.le16()
+        if (actions) b += byteArrayOf(ATTR_POSITIVE_LABEL.toByte(), ATTR_NEGATIVE_LABEL.toByte())
+        return b
+    }
+
+    fun count(actions: Boolean) = if (actions) 5 else 3
 
     /** The Control Point command that runs the positive or the negative action of [uid]. */
     fun performAction(uid: Long, action: Int): ByteArray =
@@ -65,8 +84,11 @@ object Ancs {
      * Joins the Data Source packets of one Get Notification Attributes answer. The answer can come in more than one
      * packet. [feed] gives the notification when all [expected] attributes arrived, else null.
      */
-    class AttributeReader(private val expected: Int = 3) {
+    class AttributeReader {
         private var buf = ByteArray(0)
+
+        /** The number of attributes of the answer that comes next. */
+        var expected = 3
 
         fun feed(packet: ByteArray): Notification? {
             buf += packet
@@ -87,7 +109,14 @@ object Ancs {
                 i += 3 + len
             }
             buf = ByteArray(0)
-            return Notification(uid, values[ATTR_APP].orEmpty(), values[ATTR_TITLE].orEmpty(), values[ATTR_MESSAGE].orEmpty())
+            return Notification(
+                uid,
+                values[ATTR_APP].orEmpty(),
+                values[ATTR_TITLE].orEmpty(),
+                values[ATTR_MESSAGE].orEmpty(),
+                values[ATTR_POSITIVE_LABEL].orEmpty(),
+                values[ATTR_NEGATIVE_LABEL].orEmpty(),
+            )
         }
 
         fun reset() {

@@ -50,21 +50,45 @@ Data Source first, then Notification Source, as the ANCS specification asks. One
 Only an `EventID Added` event shows, and only when it has neither the flag `Silent` nor `PreExisting`. For each one, Telik asks the Control Point for the
 app id, the title (64 bytes) and the message (256 bytes). The answer can come in more than one Data Source packet.
 
-### D5. Phase 2: the service
+### D5. Phase 2: the host of the link
 
-A foreground service of type `connectedDevice` keeps the advertising and the link while the feature is on. It starts
-at boot when the feature is on, like the sleep timer. The pair stays in the system, so after a restart the iPhone
-reconnects without a new pair.
+`AirPlayService` holds the link while the feature is on, as it holds the MCP server and the Siri Shortcuts endpoint.
+It is a foreground service of type `connectedDevice` and starts at boot. A second service would add a second
+notification and the same lifetime. The pair stays in the system, so after a restart the iPhone reconnects without a
+new pair. After each disconnect, Telik starts the advertising again, and iOS reconnects to its paired accessory.
+
+One thread holds all GATT calls and callbacks, so the operation queue needs no locks.
 
 ### D6. Phase 2: the panel
 
-The same overlay type as the sleep timer warning (`SleepWarning`), at the top right, for 8 seconds. Back closes it.
-Android TV has no heads-up notifications, so Telik draws the panel itself. ANCS gives the app id (the bundle id)
-and no icon. Telik gets the icon from the public App Store lookup by bundle id one time per app and keeps it on the
-TV. The request sends only the bundle id. A small built-in set covers common apps when the TV is offline. Telik
-also posts each notification to the notification list of the TV, so the owner can read it later.
-For a notification with actions, OK sends `Perform Notification Action` positive and Back negative. The panel waits
-while the sleep timer warning shows.
+The prototype used a toast. Android writes the text of each toast to the system log (`dumpsys` ToastLog), so a toast
+breaks FR-006. The feature uses no toast.
+
+The panel is a window of the accessibility service, like the sleep timer warning (`SleepWarning`). It shows at the
+top right for 8 seconds, with the app icon, the app name, the title and the text. The sleep timer warning shows at the
+top center, so both can show at the same time.
+
+The TV has a system notification panel (`TvNotificationPanel`). A notification of default importance did not show over
+the screen on 2026-12-02. Phase 2 checks a notification of high importance (T025). If the TV shows it over the screen,
+the owner chooses between it and the panel of Telik.
+
+A panel without actions takes no keys: the video app keeps the remote, and the panel closes after 8 seconds. A panel
+with actions (a call) takes OK and Back. OK sends `Perform Notification Action` positive, Back sends negative. It stays
+until the iPhone removes the notification, at most 30 seconds.
+
+ANCS gives the app id (the bundle id) and no icon. Telik gets the name and the icon from the public App Store lookup
+one time per app and keeps them on the TV. The request sends only the bundle id. With no network, a table gives the
+names of common apps, and the panel shows the first letter of the name in place of the icon. Telik also posts each
+notification to the notification list of the TV, so the owner can read it later.
+
+### D8. A link with no ANCS (checked on 2026-12-02)
+
+When Telik starts while the iPhone is near, the link can already be there: the system of the TV keeps it. On such a link
+the iPhone showed 8 services and no ANCS, also after a clear of the GATT cache. An app cannot end a link that the
+system keeps. After the owner turned Bluetooth off and on in iOS Settings, the iPhone connected again by itself, and
+ANCS came back. So Telik looks for ANCS five times, asks the system to drop the link, and then shows "Reconnect the
+iPhone" in the settings with these steps. A start of Telik with the iPhone away, or a new link from the iPhone, has
+ANCS.
 
 ### D7. Phase 2: settings
 

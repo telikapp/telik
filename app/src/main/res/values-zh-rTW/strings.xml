@@ -363,6 +363,26 @@
     <string name="section_mcp">代理程式控制 (MCP)</string>
     <string name="setting_mcp">由 AI 代理程式控制</string>
     <string name="setting_mcp_desc">同一網路中電腦上的代理程式（例如 Claude Code）可透過 MCP 讀取畫面、開啟 App 及按下按鍵。需要權杖與無障礙存取權。預設關閉。</string>
+    <string name="setting_iphone">iPhone 通知</string>
+    <string name="setting_iphone_desc">iPhone 的通知會透過藍牙顯示在電視右上角，蓋在任何 App 上方，iPhone 不需安裝 App。預設關閉。</string>
+    <string name="setting_iphone_status">iPhone</string>
+    <string name="setting_iphone_status_desc">將 iPhone 與「%1$s」配對一次</string>
+    <string name="setting_iphone_howto">在 iPhone 上開啟「設定」>「藍牙」，在「其他裝置」中選擇「%1$s」。在 iPhone 上點「配對」，在電視上按 OK。iOS 詢問是否分享通知時，點「允許」。iPhone 靠近時會自動重新連線。</string>
+    <string name="setting_iphone_no_permission">沒有藍牙存取權</string>
+    <string name="setting_iphone_no_bluetooth">藍牙已關閉</string>
+    <string name="setting_iphone_waiting">正在等待 iPhone</string>
+    <string name="setting_iphone_pairing">正在配對</string>
+    <string name="setting_iphone_connected">已連線</string>
+    <string name="setting_iphone_no_ancs">請重新連線 iPhone</string>
+    <string name="setting_iphone_no_ancs_desc">iPhone 已連線，但這條連線不傳送通知。請在 iPhone 的「設定」中關閉再開啟藍牙。</string>
+    <string name="setting_iphone_private">隱藏內文</string>
+    <string name="setting_iphone_private_desc">只顯示 App 與寄件者。</string>
+    <string name="iphone_channel">iPhone 通知</string>
+    <string name="iphone_key_ok">OK：%1$s</string>
+    <string name="iphone_key_back">返回：%1$s</string>
+    <plurals name="iphone_more">
+        <item quantity="other">還有 %d 則通知</item>
+    </plurals>
     <string name="setting_mcp_token">代理程式權杖</string>
     <string name="setting_mcp_command">在電腦上執行：%1$s</string>
     <string name="setting_cloud">從 claude.ai 存取</string>

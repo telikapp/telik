@@ -395,6 +395,27 @@
     <string name="section_mcp">Agent control (MCP)</string>
     <string name="setting_mcp">Control by AI agents</string>
     <string name="setting_mcp_desc">An agent on a computer in this network, for example Claude Code, reads the screen, opens apps and presses keys through MCP. Needs the token and accessibility access. Off by default.</string>
+    <string name="setting_iphone">iPhone notifications</string>
+    <string name="setting_iphone_desc">Notifications of your iPhone show at the top right of the TV over any app. They come over Bluetooth, with no app on the iPhone. Off by default.</string>
+    <string name="setting_iphone_status">iPhone</string>
+    <string name="setting_iphone_status_desc">Pair the iPhone with “%1$s” one time</string>
+    <string name="setting_iphone_howto">On the iPhone, open Settings, then Bluetooth. Under Other Devices, select “%1$s”. Select Pair on the iPhone and OK on the TV. When iOS asks to share notifications, select Allow. The iPhone reconnects by itself when it is near.</string>
+    <string name="setting_iphone_no_permission">No access to Bluetooth</string>
+    <string name="setting_iphone_no_bluetooth">Bluetooth is off</string>
+    <string name="setting_iphone_waiting">Waiting for the iPhone</string>
+    <string name="setting_iphone_pairing">Pairing</string>
+    <string name="setting_iphone_connected">Connected</string>
+    <string name="setting_iphone_no_ancs">Reconnect the iPhone</string>
+    <string name="setting_iphone_no_ancs_desc">The iPhone is connected, but it does not send notifications on this link. On the iPhone, turn Bluetooth off and on in Settings.</string>
+    <string name="setting_iphone_private">Hide the text</string>
+    <string name="setting_iphone_private_desc">Show only the app and the sender.</string>
+    <string name="iphone_channel">iPhone notifications</string>
+    <string name="iphone_key_ok">OK: %1$s</string>
+    <string name="iphone_key_back">Back: %1$s</string>
+    <plurals name="iphone_more">
+        <item quantity="one">%d more notification</item>
+        <item quantity="other">%d more notifications</item>
+    </plurals>
     <string name="setting_mcp_token">Agent token</string>
     <string name="setting_mcp_command">On the computer, run: %1$s</string>
     <string name="setting_cloud">Access from claude.ai</string>

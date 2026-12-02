@@ -20,14 +20,6 @@ open class SettingsReceiver : BroadcastReceiver() {
                 if (ok) io.github.henry753951.airplayremote.cloud.CloudTunnel.sync(context)
                 _reply(ok, if (ok) "cloud token set" else "invalid tunnel token")
             }
-            // Spec 017 phase 1: the ANCS prototype, from adb only.
-            ACTION_ANCS_PROBE -> _reply(true, when (intent.getStringExtra(EXTRA_CMD)) {
-                "start" -> io.github.henry753951.airplayremote.ancs.AncsProbe.start(context)
-                "stop" -> io.github.henry753951.airplayremote.ancs.AncsProbe.stop(context)
-                "positive", "negative" -> io.github.henry753951.airplayremote.ancs.AncsProbe.action(
-                    intent.getStringExtra(EXTRA_UID)?.toLongOrNull() ?: -1, intent.getStringExtra(EXTRA_CMD) == "positive")
-                else -> "ancs probe: running=${io.github.henry753951.airplayremote.ancs.AncsProbe.running}"
-            })
             ACTION_SET_MCP_TOKEN -> {
                 val ok = io.github.henry753951.airplayremote.mcp.McpToken.set(context, intent.getStringExtra(EXTRA_TOKEN).orEmpty())
                 _reply(ok, if (ok) "mcp token set" else "invalid token: 20-128 of A-Z a-z 0-9 _ -")
@@ -61,8 +53,5 @@ open class SettingsReceiver : BroadcastReceiver() {
         const val ACTION_SET_MCP_TOKEN = "io.github.henry753951.airplayremote.SET_MCP_TOKEN"
         const val EXTRA_TOKEN = "token"
         const val ACTION_SET_CLOUD_TOKEN = "io.github.henry753951.airplayremote.SET_CLOUD_TOKEN"
-        const val ACTION_ANCS_PROBE = "io.github.henry753951.airplayremote.ANCS_PROBE"
-        const val EXTRA_CMD = "cmd"
-        const val EXTRA_UID = "uid"
     }
 }

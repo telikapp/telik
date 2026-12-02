@@ -1,0 +1,339 @@
+package io.github.henry753951.airplayremote.ancs
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.ParcelUuid
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The Bluetooth LE link to the iPhone (spec 017 plan D1 to D5). The TV advertises as an accessory that asks for ANCS.
+ * When the iPhone connects, Telik opens a GATT client on the same link and subscribes to ANCS.
+ * All GATT calls and callbacks run on one thread. The log holds the app id and the lengths, never the title or the text.
+ */
+@SuppressLint("MissingPermission")
+object IphoneLink {
+    private const val TAG = "IphoneLink"
+
+    enum class Status { OFF, NO_PERMISSION, NO_BLUETOOTH, WAITING, PAIRING, CONNECTED, NO_ANCS }
+
+    data class State(val status: Status, val name: String? = null)
+
+    interface Listener {
+        /** A new notification. [actions]: the notification has a positive or a negative action. */
+        fun onNotification(n: Ancs.Notification, actions: Boolean)
+        fun onRemoved(uid: Long)
+    }
+
+    val PERMISSIONS = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
+
+    private val _state = MutableStateFlow(State(Status.OFF))
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val handler by lazy { Handler(HandlerThread("iphone-link").apply { start() }.looper) }
+    private var app: Context? = null
+    private var listener: Listener? = null
+    private var server: BluetoothGattServer? = null
+    private var client: BluetoothGatt? = null
+    private var on = false
+    private val reader = Ancs.AttributeReader()
+    private val ops = ArrayDeque<(BluetoothGatt) -> Boolean>()
+    private var busy = false
+    /** The uids that asked for attributes, in order, with the number of attributes that each answer has. */
+    private val asked = ArrayDeque<Pair<Long, Boolean>>()
+    /** Discoveries without ANCS on this link. iOS shows ANCS only after the link is encrypted. */
+    private var tries = 0
+    private const val MAX_TRIES = 5
+    private const val RETRY_MS = 1_500L
+    /** Links dropped for a missing ANCS since the last good link. */
+    private var drops = 0
+    private const val MAX_DROPS = 3
+
+    fun hasPermissions(context: Context) =
+        PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    fun start(context: Context, l: Listener) {
+        val ctx = context.applicationContext
+        handler.post {
+            app = ctx
+            listener = l
+            if (on) return@post
+            on = true
+            open()
+        }
+    }
+
+    fun stop() = handler.post {
+        on = false
+        close()
+        _state.value = State(Status.OFF)
+    }
+
+    /** Runs the positive or the negative action of [uid] on the iPhone. */
+    fun action(uid: Long, positive: Boolean) = handler.post {
+        val cp = client?.getService(Ancs.SERVICE)?.getCharacteristic(Ancs.CONTROL_POINT) ?: return@post
+        val id = if (positive) Ancs.ACTION_POSITIVE else Ancs.ACTION_NEGATIVE
+        enqueue { it.writeCharacteristic(cp, Ancs.performAction(uid, id), WRITE) == BluetoothStatusCodes.SUCCESS }
+    }
+
+    private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+
+    private fun open() {
+        val ctx = app ?: return
+        if (!hasPermissions(ctx)) {
+            _state.value = State(Status.NO_PERMISSION)
+            return
+        }
+        val bm = ctx.getSystemService(BluetoothManager::class.java)
+        val adapter = bm?.adapter
+        if (adapter == null || !adapter.isEnabled || adapter.bluetoothLeAdvertiser == null) {
+            _state.value = State(Status.NO_BLUETOOTH)
+            return
+        }
+        server = bm.openGattServer(ctx, serverCallback)
+        advertise(true)
+        _state.value = State(Status.WAITING, adapter.name)
+        Log.i(TAG, "start: bonded=${adapter.bondedDevices.size}")
+    }
+
+    private fun close() {
+        advertise(false)
+        client?.close()
+        client = null
+        server?.close()
+        server = null
+        ops.clear()
+        asked.clear()
+        busy = false
+        reader.reset()
+    }
+
+    private fun advertise(start: Boolean) {
+        val advertiser = app?.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeAdvertiser ?: return
+        runCatching { advertiser.stopAdvertising(advertiseCallback) }
+        if (!start) return
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+            .setConnectable(true)
+            .setTimeout(0)
+            .build()
+        // Plan D1: iOS lists only a device with a name. The name and the 128-bit solicitation do not fit into one
+        // legacy packet, so the solicitation goes into the scan response.
+        val data = AdvertiseData.Builder().setIncludeDeviceName(true).build()
+        val scan = AdvertiseData.Builder().addServiceSolicitationUuid(ParcelUuid(Ancs.SERVICE)).build()
+        runCatching { advertiser.startAdvertising(settings, data, scan, advertiseCallback) }
+            .onFailure { Log.w(TAG, "advertising failed: ${it.javaClass.simpleName}") }
+    }
+
+    private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartFailure(errorCode: Int) {
+            Log.w(TAG, "advertising failed: $errorCode")
+        }
+    }
+
+    private val serverCallback = object : BluetoothGattServerCallback() {
+        override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            handler.post { onServerLink(device, newState) }
+        }
+    }
+
+    private fun onServerLink(device: BluetoothDevice, newState: Int) {
+        Log.i(TAG, "link: state=$newState bond=${device.bondState}")
+        if (!on) return
+        val ctx = app ?: return
+        when (newState) {
+            BluetoothProfile.STATE_CONNECTED -> if (client == null) {
+                // Plan D2: Android reuses the link that the iPhone opened.
+                client = device.connectGatt(ctx, false, clientCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler)
+            }
+            BluetoothProfile.STATE_DISCONNECTED -> if (client == null || client?.device == device) {
+                dropClient()
+                _state.value = State(Status.WAITING, _state.value.name)
+                advertise(true)
+            }
+        }
+    }
+
+    private fun dropClient() {
+        client?.close()
+        client = null
+        ops.clear()
+        asked.clear()
+        busy = false
+        tries = 0
+        reader.reset()
+        if (on) _state.value = State(Status.WAITING, _state.value.name)
+    }
+
+    private val clientCallback = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            Log.i(TAG, "client: state=$newState status=$status")
+            when (newState) {
+                BluetoothProfile.STATE_CONNECTED -> gatt.discoverServices()
+                BluetoothProfile.STATE_DISCONNECTED -> if (client == gatt) dropClient()
+            }
+        }
+
+        override fun onServiceChanged(gatt: BluetoothGatt) {
+            Log.i(TAG, "services changed")
+            gatt.discoverServices()
+        }
+
+        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            val ancs = gatt.getService(Ancs.SERVICE)
+            Log.i(TAG, "services: status=$status count=${gatt.services.size} ancs=${ancs != null} try=$tries")
+            if (ancs == null) {
+                // Android gives the services from its cache, and the cache can be from a link without ANCS. Clear it
+                // and look again. Another device has no ANCS at all.
+                if (++tries < MAX_TRIES) {
+                    Log.i(TAG, "cache refresh: ${refresh(gatt)}")
+                    handler.postDelayed({ if (client == gatt) gatt.discoverServices() }, RETRY_MS)
+                } else if (client == gatt) {
+                    // iOS shows ANCS only on an encrypted link, and it encrypts a new link to a paired accessory. Drop
+                    // this link: the iPhone connects again while the TV advertises.
+                    val device = gatt.device
+                    dropClient()
+                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS) {
+                        drops++
+                        Log.i(TAG, "no ANCS: drop the link ($drops)")
+                        server?.cancelConnection(device)
+                    }
+                    // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
+                    _state.value = State(Status.NO_ANCS, _state.value.name)
+                }
+                return
+            }
+            // A new list of services makes the old handles invalid: subscribe again from the start.
+            tries = 0
+            ops.clear()
+            asked.clear()
+            busy = false
+            reader.reset()
+            if (gatt.device.bondState != BluetoothDevice.BOND_BONDED) _state.value = State(Status.PAIRING, _state.value.name)
+            // Plan D3: Data Source first, then Notification Source.
+            listOf(Ancs.DATA_SOURCE, Ancs.NOTIFICATION_SOURCE).forEach { id ->
+                val ch = ancs.getCharacteristic(id) ?: return@forEach
+                enqueue {
+                    it.setCharacteristicNotification(ch, true)
+                    val d = ch.getDescriptor(Ancs.CCCD)
+                    d != null && it.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+                }
+            }
+        }
+
+        override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            Log.i(TAG, "subscribe: status=$status")
+            if (status == BluetoothGatt.GATT_SUCCESS && descriptor.characteristic.uuid == Ancs.NOTIFICATION_SOURCE) {
+                drops = 0
+                _state.value = State(Status.CONNECTED, _state.value.name)
+            }
+            next(gatt)
+        }
+
+        override fun onCharacteristicWrite(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+            if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "control point: status=$status")
+            next(gatt)
+        }
+
+        override fun onCharacteristicChanged(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
+            when (ch.uuid) {
+                Ancs.NOTIFICATION_SOURCE -> onEvent(ch, value)
+                Ancs.DATA_SOURCE -> onData(value)
+            }
+        }
+    }
+
+    private fun onEvent(ch: BluetoothGattCharacteristic, value: ByteArray) {
+        val e = Ancs.parseEvent(value) ?: return
+        Log.i(TAG, "event=${e.event} flags=${e.flags} category=${e.category}")
+        if (e.event == Ancs.EVENT_REMOVED) {
+            listener?.onRemoved(e.uid)
+            return
+        }
+        if (!e.isNew) return
+        val cp = ch.service.getCharacteristic(Ancs.CONTROL_POINT) ?: return
+        val actions = e.has(Ancs.FLAG_POSITIVE_ACTION) || e.has(Ancs.FLAG_NEGATIVE_ACTION)
+        enqueue {
+            val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, actions), WRITE) == BluetoothStatusCodes.SUCCESS
+            if (ok) {
+                if (asked.isEmpty()) reader.expected = Ancs.count(actions)
+                asked.addLast(e.uid to actions)
+            }
+            ok
+        }
+    }
+
+    private fun onData(value: ByteArray) {
+        val n = reader.feed(value) ?: return
+        val first = asked.removeFirstOrNull()
+        val actions = first?.takeIf { it.first == n.uid }?.second ?: false
+        asked.firstOrNull()?.let { reader.expected = Ancs.count(it.second) }
+        Log.i(TAG, "notification: app=${n.app} title=${n.title.length} message=${n.message.length}")
+        listener?.onNotification(n, actions)
+    }
+
+    /**
+     * Clears the GATT cache of the device. `refresh` is not in the public API, but it has no target limit, and BLE
+     * libraries use it for this case. Gives false when the call is not there.
+     */
+    private fun refresh(gatt: BluetoothGatt): Boolean = runCatching {
+        gatt.javaClass.getMethod("refresh").invoke(gatt) as Boolean
+    }.getOrDefault(false)
+
+    private fun enqueue(op: (BluetoothGatt) -> Boolean) {
+        ops.addLast(op)
+        client?.let { if (!busy) next(it) }
+    }
+
+    /**
+     * Runs the next operation after the current callback returns: inside the callback the stack can still be busy.
+     * A refused operation runs again up to [MAX_REFUSALS] times.
+     */
+    private fun next(gatt: BluetoothGatt) {
+        busy = false
+        if (ops.isEmpty()) return
+        busy = true
+        handler.postDelayed({ run(gatt, 0) }, OP_GAP_MS)
+    }
+
+    private fun run(gatt: BluetoothGatt, refusals: Int) {
+        if (client != gatt) return
+        val op = ops.firstOrNull() ?: run { busy = false; return }
+        if (op(gatt)) {
+            ops.removeFirst()
+            return
+        }
+        if (refusals + 1 < MAX_REFUSALS) {
+            handler.postDelayed({ run(gatt, refusals + 1) }, RETRY_OP_MS)
+            return
+        }
+        Log.w(TAG, "gatt operation refused")
+        ops.removeFirst()
+        busy = false
+        next(gatt)
+    }
+
+    private const val OP_GAP_MS = 20L
+    private const val RETRY_OP_MS = 200L
+    private const val MAX_REFUSALS = 5
+}
