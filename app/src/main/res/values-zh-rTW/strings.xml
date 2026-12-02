@@ -383,6 +383,13 @@
     <string name="setting_iphone_no_ancs_desc">iPhone 已連線，但這條連線不傳送通知。請在 iPhone 的「設定」中關閉再開啟藍牙。</string>
     <string name="setting_iphone_private">隱藏內文</string>
     <string name="setting_iphone_private_desc">只顯示 App 與寄件者。</string>
+    <string name="setting_battery">附近 Apple 裝置的電量</string>
+    <string name="setting_battery_desc">在主畫面顯示 iPhone 與電視附近 AirPods 的電量。iPhone 需要開啟上方的通知。</string>
+    <string name="battery_left">左 %1$d</string>
+    <string name="battery_right">右 %1$d</string>
+    <string name="battery_case">盒 %1$d</string>
+    <string name="battery_percent">%1$d%%</string>
+    <string name="battery_charging">充電中</string>
     <string name="home_np_iphone">iPhone · %1$s</string>
     <string name="setting_iphone_find">尋找 iPhone</string>
     <string name="setting_iphone_find_desc">iPhone 會以最大音量播放上一首曲目。需要有上一首曲目的音樂或 Podcast App。這不是「尋找」App 的聲音。</string>

@@ -415,6 +415,13 @@
     <string name="setting_iphone_no_ancs_desc">The iPhone is connected, but it does not send notifications on this link. On the iPhone, turn Bluetooth off and on in Settings.</string>
     <string name="setting_iphone_private">Hide the text</string>
     <string name="setting_iphone_private_desc">Show only the app and the sender.</string>
+    <string name="setting_battery">Battery of nearby Apple devices</string>
+    <string name="setting_battery_desc">Show the charge of the iPhone and of AirPods near the TV on the Home screen. The iPhone needs the notifications above.</string>
+    <string name="battery_left">L %1$d</string>
+    <string name="battery_right">R %1$d</string>
+    <string name="battery_case">case %1$d</string>
+    <string name="battery_percent">%1$d%%</string>
+    <string name="battery_charging">Charging</string>
     <string name="home_np_iphone">iPhone · %1$s</string>
     <string name="setting_iphone_find">Find iPhone</string>
     <string name="setting_iphone_find_desc">The iPhone plays its last track at full volume. This needs a music or podcast app with a last track. It is not the Find My sound.</string>

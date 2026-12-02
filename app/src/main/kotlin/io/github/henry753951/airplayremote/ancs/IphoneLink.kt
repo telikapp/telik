@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelUuid
 import android.util.Log
+import io.github.henry753951.airplayremote.battery.IphoneBattery
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -244,6 +245,8 @@ object IphoneLink {
                     d != null && it.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
                 }
             }
+            // Spec 020: the battery of the iPhone, after ANCS.
+            IphoneBattery.ops(gatt).forEach(::enqueue)
             // Spec 019: the media service queues its operations after the ANCS subscriptions.
             IphoneMedia.onServices(gatt)
         }
@@ -266,11 +269,12 @@ object IphoneLink {
             when (ch.uuid) {
                 Ancs.NOTIFICATION_SOURCE -> onEvent(ch, value)
                 Ancs.DATA_SOURCE -> onData(value)
-                else -> IphoneMedia.onChanged(ch.uuid, value)
+                else -> if (!IphoneMedia.onChanged(ch.uuid, value)) IphoneBattery.onValue(ch, value)
             }
         }
 
         override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) IphoneBattery.onValue(ch, value)
             IphoneMedia.onRead(ch.uuid, value, status)
             next(gatt)
         }

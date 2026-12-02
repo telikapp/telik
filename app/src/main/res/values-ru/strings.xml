@@ -415,6 +415,13 @@
     <string name="setting_iphone_no_ancs_desc">iPhone подключён, но по этой связи не присылает уведомления. Выключите и включите Bluetooth на iPhone в «Настройках».</string>
     <string name="setting_iphone_private">Скрывать текст</string>
     <string name="setting_iphone_private_desc">Показывать только приложение и отправителя.</string>
+    <string name="setting_battery">Заряд Apple-устройств рядом</string>
+    <string name="setting_battery_desc">Показывать на главном экране заряд iPhone и AirPods рядом с ТВ. Для iPhone нужны уведомления выше.</string>
+    <string name="battery_left">Л %1$d</string>
+    <string name="battery_right">П %1$d</string>
+    <string name="battery_case">кейс %1$d</string>
+    <string name="battery_percent">%1$d%%</string>
+    <string name="battery_charging">Заряжается</string>
     <string name="home_np_iphone">iPhone · %1$s</string>
     <string name="setting_iphone_find">Найти iPhone</string>
     <string name="setting_iphone_find_desc">iPhone включит последний трек на полной громкости. Нужно приложение музыки или подкастов с последним треком. Это не звук «Локатора».</string>

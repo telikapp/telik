@@ -1091,7 +1091,7 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
             }
         },
     )
-    if (!on) return listOf(toggleItem)
+    if (!on) return listOf(toggleItem, batteryItem(viewModel))
     val state by io.github.henry753951.airplayremote.ancs.IphoneLink.state.collectAsState()
     val name = state.name ?: "TV"
     val status = stringResource(
@@ -1129,8 +1129,29 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
                 if (state.status == io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS) "\n\n" + stringResource(R.string.setting_iphone_no_ancs_desc) else "",
         ),
         toggle(viewModel, Prefs.IPHONE_PRIVATE, R.string.setting_iphone_private, R.string.setting_iphone_private_desc),
+        batteryItem(viewModel),
         findIphoneItem(),
     ) + appItems
+}
+
+/** Spec 020 plan D5: the battery pills on the Home screen. The switch asks for the scan permission. */
+@Composable
+private fun batteryItem(viewModel: MainViewModel): TvItem {
+    val ctx = LocalContext.current
+    val on by viewModel.pref(Prefs.BATTERY_NEARBY).collectAsState()
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) viewModel.set(Prefs.BATTERY_NEARBY, true) }
+    return TvItem(
+        stringResource(R.string.setting_battery), stringResource(R.string.setting_battery_desc), checked = on,
+        onClick = {
+            when {
+                on -> viewModel.set(Prefs.BATTERY_NEARBY, false)
+                io.github.henry753951.airplayremote.battery.AirPodsScanner.hasPermission(ctx) -> viewModel.set(Prefs.BATTERY_NEARBY, true)
+                else -> ask.launch(android.Manifest.permission.BLUETOOTH_SCAN)
+            }
+        },
+    )
 }
 
 /** Spec 019 plan D5: Find iPhone plays the last media of the iPhone loud. It is not the sound of Find My. */

@@ -177,6 +177,8 @@ data class HomeState(
     val previews: Map<String, List<io.github.henry753951.airplayremote.launcher.PreviewItem>> = emptyMap(),
     /** 015: the end of the sleep timer in time since the boot, or null without a timer. */
     val sleepEnd: Long? = null,
+    /** 020: the battery pills, the iPhone first. */
+    val batteries: List<io.github.henry753951.airplayremote.battery.BatteryRules.Pill> = emptyList(),
     /** 017 US5: the iPhone cards first, then the cards of the TV. */
     val notifications: List<io.github.henry753951.airplayremote.ancs.StoredNotification> = emptyList(),
     val unread: Int = 0,
@@ -364,6 +366,7 @@ internal fun HomeScreen(
                         Pill(Icons.Default.Search, stringResource(R.string.home_entry_search), fancy, pillFocus, iconOnly = true, onClick = onSearch)
                         Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
                       }
+                        BatteryPills(state.batteries, fancy)
                         // 017 US5: the bell shows when there is a notification.
                         if (state.notifications.isNotEmpty()) {
                             Box(Modifier.focusRequester(bellFocus).focusGroup()) {

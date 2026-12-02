@@ -26,7 +26,7 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 5: Checks on the TV
 
-- [ ] T040 [US1] Check on the TV: the top bar has no input button. It has no Home button. The other buttons keep their order.
+- [x] T040 [US1] Check on the TV: the top bar has no input button. It has no Home button. The other buttons keep their order. 2026-12-02: the top bar shows Telik settings, search, display settings, then the right group. No input and no Home button.
 - [ ] T041 [US1] Check on the TV: an input in Favorites shows its tile, and OK opens the input.
 - [ ] T042 [US2] Check on the TV: the page "Home screen" shows "Make Telik the default Home screen" only while another app is the default.
 - [ ] T043 [US2] Check on the TV: the glass switch changes the Home screen at the first return.

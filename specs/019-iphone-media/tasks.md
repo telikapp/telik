@@ -45,4 +45,4 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [ ] T049 [US3] Check on the TV: turn the iPhone notifications off. "Find iPhone" in the settings shows "Not
   connected", and OK sends nothing.
 - [ ] T046 [US1] Check on the TV: turn Bluetooth off on the iPhone. The iPhone card goes away.
-- [ ] T047 [US1] Check on the TV: the notifications of spec 017 still come after the AMS subscriptions.
+- [x] T047 [US1] Check on the TV: the notifications of spec 017 still come after the AMS subscriptions. 2026-12-02: after the AMS subscriptions (9 commands, player and track updates), two iPhone notifications came.
