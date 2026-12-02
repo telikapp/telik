@@ -61,8 +61,8 @@ lists it.
 
 AMS controls only the media player. Telik sends Volume Up 16 times (the iPhone has 16 volume steps), then Play. The
 iPhone plays its last track at the full media volume. It is not the sound of Find My, and it needs a media app with a
-last track (spec US3 limit). The button is in the iPhone section of the Telik settings. The Home screen has no iPhone
-card on this branch, so the button is only in the settings.
+last track (spec US3 limit). The button is in the iPhone section of the Telik settings. The Home card of the iPhone
+media also has a "Find iPhone" button after Play or Pause and Next.
 
 ## Code
 
@@ -70,6 +70,6 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 - `ancs/Ams.kt`: the UUIDs, the command ids, the Entity Update parser, the playback information parser, the `Media` value.
 - `ancs/IphoneMedia.kt`: the AMS client on the queue of `IphoneLink`, the state flow, the commands and Find iPhone.
-- `ancs/IphoneLink.kt`: four small hooks (D1).
+- `ancs/IphoneLink.kt`: the `queue` function and the small hooks of D1.
 - `launcher/NowPlaying.kt`, `launcher/LauncherActivity.kt`, `launcher/ui/HomeScreen.kt`: the card (D4).
-- `ui/TvScreens.kt`: the Find iPhone row (D5).
+- `ui/TvScreens.kt`: the Find iPhone row (D5). `launcher/ui/HomeScreen.kt`: the Find iPhone button on the card.

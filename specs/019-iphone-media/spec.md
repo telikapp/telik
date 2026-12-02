@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Code done on the Mac. The TV checks in tasks.md are open.
+**Status**: Code done. Unit tests, release build and lint pass (`build.sh verify`). The TV checks in tasks.md are open.
 
 **Input**: The lead on 2026-12-02: read the Apple Media Service (AMS) over the Bluetooth LE link of spec 017. Show what
 plays on the iPhone on the Home screen, with play, pause and next. Add a "Find iPhone" button.
@@ -50,7 +50,8 @@ On the card of the iPhone track, Play or Pause and Next work on the iPhone.
 
 ### User Story 3 - Find the iPhone (Priority: P2)
 
-The owner cannot find the iPhone in the room. "Find iPhone" in the Telik settings makes the iPhone play loud.
+The owner cannot find the iPhone in the room. "Find iPhone" in the Telik settings makes the iPhone play loud. The
+Home card of the iPhone media has the same button.
 
 **Why this priority**: Useful, but it has a limit (see below).
 
@@ -82,7 +83,8 @@ volume 0 by another app can stay silent. The volume of the iPhone stays high aft
   over the link of spec 017.
 - **FR-002**: The Home screen MUST show the iPhone track in the Now Playing card when the TV plays nothing.
 - **FR-003**: Play, Pause and Next on the card MUST control the iPhone. Next MUST show only when the iPhone supports it.
-- **FR-004**: The settings MUST have "Find iPhone": volume up 16 times, then play.
+- **FR-004**: The settings MUST have "Find iPhone": volume up 16 times, then play. The Home card of the iPhone media
+  MUST have the same button.
 - **FR-005**: The log MUST hold only numbers and ids, never a title, an artist or a player name.
 - **FR-006**: The feature MUST need no new switch: it works while the iPhone notifications of spec 017 are on.
 
