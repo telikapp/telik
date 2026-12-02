@@ -1,5 +1,12 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.ui.draw.clip
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -68,7 +75,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Input
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -138,7 +144,6 @@ data class HomeState(
     val isDefault: Boolean = true,
     val glass: Boolean = true,
     val editing: String? = null,
-    val menuOpen: Boolean = false,
     /** Changes when Home is pressed while Home is already open. */
     val homeTick: Int = 0,
     val telik: TelikStatus = TelikStatus(),
@@ -172,6 +177,10 @@ data class HomeState(
     val previews: Map<String, List<io.github.henry753951.airplayremote.launcher.PreviewItem>> = emptyMap(),
     /** 015: the end of the sleep timer in time since the boot, or null without a timer. */
     val sleepEnd: Long? = null,
+    /** 017 US5: the iPhone cards first, then the cards of the TV. */
+    val notifications: List<io.github.henry753951.airplayremote.ancs.StoredNotification> = emptyList(),
+    val unread: Int = 0,
+    val notificationsOpen: Boolean = false,
 )
 
 
@@ -200,12 +209,8 @@ internal fun HomeScreen(
     onSettings: () -> Unit,
     onSearch: () -> Unit,
     onSleep: () -> Unit,
-    onMakeDefault: () -> Unit,
-    onRestoreOld: () -> Unit,
-    onToggleGlass: () -> Unit,
     onEdit: (String) -> Unit,
     onCloseEdit: () -> Unit,
-    onMenu: (Boolean) -> Unit,
     onMove: (String, Int) -> Unit,
     onHide: (String, Boolean) -> Unit,
     onInfo: (String) -> Unit,
@@ -213,6 +218,8 @@ internal fun HomeScreen(
     onStopApp: (String) -> Unit,
     onShortcut: (String, String) -> Unit,
     onUninstall: (String) -> Unit,
+    onNotifications: (Boolean) -> Unit = {},
+    onDismissNotification: (io.github.henry753951.airplayremote.ancs.StoredNotification) -> Unit = {},
 ) = AirPlayTheme {
     // Frame watch (FR-012): slow frames while focus moves switch the effects to plain.
     var slow by remember { mutableStateOf(false) }
@@ -257,6 +264,8 @@ internal fun HomeScreen(
     // The moved tile changes its place in the grid; the focus goes with it.
     LaunchedEffect(editing, gridTiles.map { it.packageName }) { if (editing != null) moveFocus.requestFocusUntilLanded() }
     val scroll = rememberScrollState()
+    val bellFocus = remember { FocusRequester() }
+    var notificationsShown by remember { mutableStateOf(false) }
     val titleShown = remember { derivedStateOf { scroll.value == 0 } }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -326,7 +335,7 @@ internal fun HomeScreen(
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoVerticalBringIntoView) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = SafeV)) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                    // Top bar: Telik settings, inputs, search, settings, menu, and the clock.
+                    // Top bar: Telik settings, search, settings, and the clock.
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = SafeH).onFocusChanged { if (it.hasFocus) onRowFocus(-1) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -352,15 +361,19 @@ internal fun HomeScreen(
                                 iconOnly = telikIconOnly, onClick = onTelik,
                             )
                         }
-                        state.inputs.forEach { i ->
-                            Pill(Icons.AutoMirrored.Filled.Input, i.label, fancy, pillFocus, { onToggleFavorite(Favorites.INPUT + i.id) }) {
-                                onInput(i.id)
-                            }
-                        }
                         Pill(Icons.Default.Search, stringResource(R.string.home_entry_search), fancy, pillFocus, iconOnly = true, onClick = onSearch)
                         Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
-                        Pill(Icons.Default.Home, stringResource(R.string.home_entry_home), fancy, pillFocus, iconOnly = true) { onMenu(true) }
                       }
+                        // 017 US5: the bell shows when there is a notification.
+                        if (state.notifications.isNotEmpty()) {
+                            Box(Modifier.focusRequester(bellFocus).focusGroup()) {
+                                Pill(
+                                    Icons.Default.Notifications,
+                                    if (state.unread > 0) state.unread.toString() else stringResource(R.string.home_notifications),
+                                    fancy, pillFocus, iconOnly = state.unread == 0,
+                                ) { onNotifications(true) }
+                            }
+                        }
                         SleepPill(state.sleepEnd, fancy, focusOn, onSleep)
                         Clock(weather, fancy, weatherFocus)
                     }
@@ -553,28 +566,14 @@ internal fun HomeScreen(
             }
         }
 
-        if (state.menuOpen) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                val first = remember { FocusRequester() }
-                LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
-                Column(
-                    Modifier.width(360.dp).background(Color(0xF2161A22), RoundedCornerShape(24.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (!state.isDefault) {
-                        MenuButton(stringResource(R.string.home_make_default), fancy, Modifier.focusRequester(first), onClick = onMakeDefault)
-                    }
-                    MenuButton(
-                        stringResource(if (state.glass) R.string.home_glass_on else R.string.home_glass_off),
-                        fancy,
-                        if (state.isDefault) Modifier.focusRequester(first) else Modifier,
-                        onClick = onToggleGlass,
-                    )
-                    MenuButton(stringResource(R.string.home_restore_old), fancy, onClick = onRestoreOld)
-                    MenuButton(stringResource(R.string.home_edit_done), fancy) { onMenu(false) }
-                }
+        if (state.notificationsOpen) {
+            NotificationList(state.notifications, fancy, onDismissNotification)
+        }
+        LaunchedEffect(state.notificationsOpen) {
+            if (!state.notificationsOpen && notificationsShown) {
+                if (!runCatching { bellFocus.requestFocus() }.getOrDefault(false)) firstTile.requestFocusUntilLanded()
             }
+            notificationsShown = state.notificationsOpen
         }
       }
     }
@@ -884,6 +883,70 @@ private fun SleepPill(end: Long?, fancy: Boolean, onFocused: (FocusInfo) -> Unit
         Icons.Default.Bedtime, if (minutes == null) title else stringResource(R.string.sleep_left, minutes), fancy,
         { onFocused(info) }, iconOnly = minutes == null, onClick = onClick,
     )
+}
+
+/**
+ * 017 US5: the list of notifications at the right side. OK removes a card. Back closes the list (LauncherActivity).
+ * The text shows only here, in memory.
+ */
+@Composable
+private fun NotificationList(
+    items: List<io.github.henry753951.airplayremote.ancs.StoredNotification>,
+    fancy: Boolean,
+    onDismiss: (io.github.henry753951.airplayremote.ancs.StoredNotification) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val timeFormat = remember { android.text.format.DateFormat.getTimeFormat(ctx) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.CenterEnd) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
+        // After a card goes away, the focus goes to the card that takes its place.
+        LaunchedEffect(items.size) { if (items.isNotEmpty()) runCatching { first.requestFocus() } }
+        Column(
+            Modifier.fillMaxHeight().width(400.dp).background(Color(0xF2121519))
+                .padding(start = 20.dp, end = SafeH, top = SafeV, bottom = SafeV),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.home_notifications), color = Color.White, fontSize = TvType.Title3, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.home_notifications_hint), color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Caption)
+            if (items.isEmpty()) {
+                Text(stringResource(R.string.home_notifications_empty), Modifier.focusRequester(first).focusable(), color = Color.White.copy(alpha = 0.8f), fontSize = TvType.Body)
+            }
+            androidx.compose.foundation.lazy.LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+            ) {
+                itemsIndexed(items, key = { _, n -> n.key }) { i, n ->
+                    val icon = remember(n.pkg) {
+                        if (n.iphoneUid != null) io.github.henry753951.airplayremote.ancs.IphoneNotifications.icon(ctx, n.pkg)?.asImageBitmap()
+                        else runCatching { ctx.packageManager.getApplicationIcon(n.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+                    }
+                    FocusTile(fancy, if (i == 0) Modifier.focusRequester(first) else Modifier, false, {}, { onDismiss(n) }, null, grow = 1.03f, shadow = false) {
+                        Row(
+                            Modifier.fillMaxWidth().glassPanel(RoundedCornerShape(14.dp), fancy).padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (icon != null) {
+                                Image(icon, null, Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)))
+                            } else {
+                                Box(Modifier.size(32.dp).background(Color(0xFF3A3F4B), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                    Text(n.app.take(1).uppercase(), color = Color.White, fontSize = TvType.Caption)
+                                }
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    n.app + " · " + timeFormat.format(java.util.Date(n.time)),
+                                    color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (n.title.isNotBlank()) Text(n.title, color = Color.White, fontSize = TvType.Body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (n.text.isNotBlank()) Text(n.text, color = Color.White.copy(alpha = 0.85f), fontSize = TvType.Caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The name of a favorite for the title of its menu. */

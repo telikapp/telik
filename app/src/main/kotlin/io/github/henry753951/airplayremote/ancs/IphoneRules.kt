@@ -21,14 +21,17 @@ object IphoneRules {
     /** The panel of [n], or null when the owner turned its app off. [private] hides the text (FR-005). */
     fun panel(n: Ancs.Notification, appName: String?, off: Set<String>, private: Boolean, actions: Boolean): Panel? {
         if (n.app in off) return null
+        // iOS gives most notifications a "Clear" negative action. Only a positive action (a call) makes the panel take
+        // the keys of the remote.
+        val keys = actions && n.positive.isNotEmpty()
         return Panel(
             uid = n.uid,
             bundle = n.app,
             app = appName ?: AppNames.name(n.app),
             title = n.title,
             message = if (private) "" else n.message,
-            positive = if (actions) n.positive else "",
-            negative = if (actions) n.negative else "",
+            positive = if (keys) n.positive else "",
+            negative = if (keys) n.negative else "",
         )
     }
 
