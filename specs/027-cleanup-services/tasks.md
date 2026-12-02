@@ -26,5 +26,5 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 4: Checks
 
-- [ ] T030 Unit tests, release build and lint pass (`build.sh verify`).
+- [x] T030 Unit tests, release build and lint pass (`build.sh verify`).
 - [ ] T040 Check on the TV: the AirPlay notification shows. The iPhone link connects and gets notifications. The iPhone remote pairing opens Telik. Shortcuts and MCP answer.
