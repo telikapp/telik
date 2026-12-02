@@ -69,6 +69,9 @@ object IphoneLink {
     private var drops = 0
     private const val MAX_DROPS = 3
     private const val RESTART_MS = 3_000L
+    /** Spec 028: the slow tries after the fast drops, 30 s apart, for 5 minutes. */
+    private const val MAX_SLOW = 10
+    private const val SLOW_MS = 30_000L
 
     fun hasPermissions(context: Context) =
         PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -215,19 +218,21 @@ object IphoneLink {
                     // this link: the iPhone connects again while the TV advertises.
                     val device = gatt.device
                     dropClient()
-                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS) {
+                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS + MAX_SLOW) {
                         drops++
-                        Log.i(TAG, "no ANCS: drop the link ($drops)")
-                        server?.cancelConnection(device)
-                        // Spec 028 US2: after an app update the iPhone did not connect again by itself. A new GATT
-                        // server and a new advertisement make it connect, as a switch off and on does.
+                        if (drops <= MAX_DROPS) {
+                            Log.i(TAG, "no ANCS: drop the link ($drops)")
+                            server?.cancelConnection(device)
+                        }
+                        // Spec 028 US2: after an app update the system keeps the old link, and iOS shows ANCS on it only
+                        // after a while (80 s in the TV check). Open the link again: fast at first, then every 30 s.
                         handler.postDelayed({
                             if (on && _state.value.status == Status.NO_ANCS) {
-                                Log.i(TAG, "no ANCS: restart the server")
+                                Log.i(TAG, "no ANCS: open again ($drops)")
                                 close()
                                 open()
                             }
-                        }, RESTART_MS)
+                        }, if (drops <= MAX_DROPS) RESTART_MS else SLOW_MS)
                     }
                     // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
                     _state.value = State(Status.NO_ANCS, _state.value.name)
