@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-01
 
-**Status**: In progress. The checks on the TV are open (tasks.md).
+**Status**: In progress. Most checks on the TV passed. HDMI with a signal, the screensaver, Apple Home and claude.ai
+are open (tasks.md).
 
 **Input**: The coordinator task of 2026-12-01: "a sleep timer: 30, 60 or 90 minutes or off, with the remote. The Home
 screen shows the minutes that remain. A warning over the video one minute before. One press adds 30 minutes. Then the

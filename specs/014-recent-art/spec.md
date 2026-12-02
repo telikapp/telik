@@ -2,7 +2,7 @@
 
 **Feature Branch**: `andrewkomkov/fix-recents-images`
 **Created**: 2026-12-01
-**Status**: In work. The check on the TV is open.
+**Status**: Done. The check on the TV passed on 2026-12-02.
 **Input**: The owner reports that the pictures in the Recent row of the Home screen do not match their labels.
 The report does not name the cards.
 
