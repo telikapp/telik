@@ -96,6 +96,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,7 +133,6 @@ import io.github.henry753951.airplayremote.launcher.Favorites
 import io.github.henry753951.airplayremote.launcher.NowPlaying
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.henry753951.airplayremote.launcher.TelikStatus
-import io.github.henry753951.airplayremote.launcher.TopBar
 import io.github.henry753951.airplayremote.audiooutput.SpeakerOutputState
 import io.github.henry753951.airplayremote.headphones.HeadphonesStatus
 import io.github.henry753951.airplayremote.runtime.AirPlayService.ServerState
@@ -343,60 +346,59 @@ internal fun HomeScreen(
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoVerticalBringIntoView) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = SafeV)) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                    // Top bar: Telik settings, search, settings, and the clock.
+                    // Spec 023: the top bar. Round controls of one size at fixed places. Counts are badges, so no control
+                    // changes its width. The status between the groups uses only the width that is left.
+                    val labelFocus = { label: String -> { info.value = FocusInfo(label, ""); focusStamp.intValue++; Unit } }
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = SafeH).onFocusChanged { if (it.hasFocus) onRowFocus(-1) },
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                      // The pills scroll. The clock keeps its place.
-                      // 016: the Telik pill loses its label before the pills scroll.
-                      var telikIconOnly by remember { mutableStateOf(false) }
-                      val fit = remember { TopBar.Fit() }
-                      Row(
-                        Modifier.weight(1f)
-                            .onSizeChanged { telikIconOnly = fit.viewport(it.width) }
-                            .horizontalScroll(rememberScrollState())
-                            // The weight sets a minimum width: without wrap the pills never measure less than the place.
-                            .wrapContentWidth(Alignment.Start)
-                            .onSizeChanged { telikIconOnly = fit.content(it.width) },
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                      ) {
-                        Box(Modifier.onSizeChanged { telikIconOnly = fit.telik(it.width) }) {
-                            Pill(
-                                Icons.Default.Settings, stringResource(R.string.home_entry_telik), fancy, pillFocus,
-                                iconOnly = telikIconOnly, onClick = onTelik,
-                            )
+                    ) {
+                        val telikLabel = stringResource(R.string.home_entry_telik)
+                        val searchLabel = stringResource(R.string.home_entry_search)
+                        val settingsLabel = stringResource(R.string.home_entry_settings)
+                        RoundControl(Icons.Default.Settings, telikLabel, fancy, labelFocus(telikLabel), onClick = onTelik)
+                        RoundControl(Icons.Default.Search, searchLabel, fancy, labelFocus(searchLabel), onClick = onSearch)
+                        RoundControl(Icons.Default.Tune, settingsLabel, fancy, labelFocus(settingsLabel), onClick = onSettings)
+                        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                            BatteryPills(state.batteries, fancy)
                         }
-                        Pill(Icons.Default.Search, stringResource(R.string.home_entry_search), fancy, pillFocus, iconOnly = true, onClick = onSearch)
-                        Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
-                      }
-                        BatteryPills(state.batteries, fancy)
-                        // 017 US5: the bell shows when there is a notification.
-                        if (state.notifications.isNotEmpty()) {
-                            Box(Modifier.focusRequester(bellFocus).focusGroup()) {
-                                Pill(
-                                    Icons.Default.Notifications,
-                                    if (state.unread > 0) state.unread.toString() else stringResource(R.string.home_notifications),
-                                    fancy, pillFocus, iconOnly = state.unread == 0,
-                                ) { onNotifications(true) }
-                            }
+                        // 017 US5, spec 023 FR-002: the bell always shows. The unread count is a red badge.
+                        val bellLabel = stringResource(R.string.home_notifications)
+                        Box(Modifier.focusRequester(bellFocus).focusGroup()) {
+                            RoundControl(
+                                Icons.Default.Notifications, bellLabel, fancy, labelFocus(bellLabel),
+                                badge = state.unread.takeIf { it > 0 }?.let { if (it > 99) "99+" else it.toString() },
+                            ) { onNotifications(true) }
                         }
                         SleepPill(state.sleepEnd, fancy, focusOn, onSleep)
                         Clock(weather, fancy, weatherFocus)
                     }
 
                     // Title area (the Top Shelf place): a problem, the media that plays, or the item in focus.
-                    Box(Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH), contentAlignment = Alignment.BottomStart) {
-                        val a = attention
-                        val np = state.nowPlaying
-                        when {
-                            a != null -> AttentionRow(a, fancy) { onAttention(a) }
-                            np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext, onFindIphone)
-                            state.nowPlayingHint -> PermissionHint(stringResource(R.string.home_np_hint), fancy, onAllowNowPlaying, onDismissNowPlaying)
-                            state.listingsHint -> PermissionHint(stringResource(R.string.home_listings_hint), fancy, onAllowListings, onDismissListings)
-                            else -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
+                    // Spec 023 FR-005: one height, and a cross-fade when the kind of content changes.
+                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint)
+                    androidx.compose.animation.AnimatedContent(
+                        shelfContent,
+                        Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
+                        transitionSpec = {
+                            androidx.compose.animation.fadeIn(tween(if (fancy) 220 else 0)) togetherWith
+                                androidx.compose.animation.fadeOut(tween(if (fancy) 160 else 0)) using null
+                        },
+                        contentAlignment = Alignment.BottomStart,
+                        label = "shelf",
+                        contentKey = { it.kind },
+                    ) { c ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                            val a = c.attention
+                            val np = c.nowPlaying
+                            when {
+                                a != null -> AttentionRow(a, fancy) { onAttention(a) }
+                                np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext, onFindIphone)
+                                c.nowPlayingHint -> PermissionHint(stringResource(R.string.home_np_hint), fancy, onAllowNowPlaying, onDismissNowPlaying)
+                                c.listingsHint -> PermissionHint(stringResource(R.string.home_listings_hint), fancy, onAllowListings, onDismissListings)
+                                else -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
+                            }
                         }
                     }
 
@@ -859,16 +861,13 @@ private fun Clock(weather: State<io.github.henry753951.airplayremote.weather.Wea
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // 006 US9: the weather is focusable; its focus shows the forecast in the title area.
         weather.value?.let { report ->
-            FocusTile(fancy, Modifier.height(36.dp), false, onWeatherFocus, {}, null, grow = 1.08f, shadow = false) {
-                Row(
-                    Modifier.glassPanel(RoundedCornerShape(18.dp), fancy).padding(horizontal = 14.dp).height(36.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = Color.White, fontSize = TvType.Body, maxLines = 1, softWrap = false)
+            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}, null) { color ->
+                Row(Modifier.padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }
-        Text(text, color = Color.White, fontSize = TvType.Headline, fontWeight = FontWeight.Medium,
+        Text(text, color = Color.White, fontSize = TvType.Title3, fontWeight = FontWeight.SemiBold,
             maxLines = 1, softWrap = false,
         )
     }
@@ -888,9 +887,10 @@ private fun SleepPill(end: Long?, fancy: Boolean, onFocused: (FocusInfo) -> Unit
         }
     }
     val minutes = left
-    Pill(
+    // Spec 023: the minutes are a gray badge, so the control keeps its size.
+    RoundControl(
         Icons.Default.Bedtime, if (minutes == null) title else stringResource(R.string.sleep_left, minutes), fancy,
-        { onFocused(info) }, iconOnly = minutes == null, onClick = onClick,
+        { onFocused(info) }, badge = minutes?.toString(), badgeColor = Color(0xFF636366), onClick = onClick,
     )
 }
 
@@ -1369,23 +1369,6 @@ private fun AttentionRow(attention: Attention, fancy: Boolean, onAction: () -> U
 }
 
 @Composable
-private fun Pill(
-    icon: ImageVector, label: String, fancy: Boolean, onFocused: () -> Unit,
-    onLongClick: (() -> Unit)? = null, iconOnly: Boolean = false, onClick: () -> Unit,
-) {
-    Control(fancy, Modifier.height(40.dp), CircleShape, onFocused, onClick, onLongClick) { color ->
-        Row(
-            Modifier.padding(horizontal = if (iconOnly) 10.dp else 16.dp).height(40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(icon, if (iconOnly) label else null, Modifier.size(20.dp), tint = color)
-            if (!iconOnly) Text(label, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
 private fun ActionButton(
     label: String, fancy: Boolean, modifier: Modifier = Modifier, wide: Boolean = false,
     icon: ImageVector? = null, onClick: () -> Unit,
@@ -1407,6 +1390,45 @@ private fun ActionButton(
 private fun IconControl(icon: ImageVector, label: String, fancy: Boolean, onClick: () -> Unit) {
     Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick, null) { color ->
         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(28.dp), tint = color) }
+    }
+}
+
+/**
+ * Spec 023 FR-001: a round top bar control of 48 dp. The [badge] sits outside the control at the top end (plan D1), so
+ * a count keeps the size and the place of the control.
+ */
+@Composable
+private fun RoundControl(
+    icon: ImageVector, label: String, fancy: Boolean, onFocused: () -> Unit,
+    badge: String? = null, badgeColor: Color = Color(0xFFFF453A), onClick: () -> Unit,
+) {
+    Box(Modifier.size(48.dp)) {
+        Control(fancy, Modifier.size(48.dp), CircleShape, onFocused, onClick, null) { color ->
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(22.dp), tint = color) }
+        }
+        if (badge != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).zIndex(2f)
+                    .heightIn(min = 20.dp).widthIn(min = 20.dp).background(badgeColor, CircleShape).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(badge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        }
+    }
+}
+
+/** Spec 023: what the title area shows. [kind] keys the cross-fade, so a new track changes the card in place. */
+private data class ShelfContent(
+    val attention: Attention?,
+    val nowPlaying: NowPlaying?,
+    val nowPlayingHint: Boolean,
+    val listingsHint: Boolean,
+) {
+    val kind: Int get() = when {
+        attention != null -> 0
+        nowPlaying != null -> 1
+        nowPlayingHint -> 2
+        listingsHint -> 3
+        else -> 4
     }
 }
 

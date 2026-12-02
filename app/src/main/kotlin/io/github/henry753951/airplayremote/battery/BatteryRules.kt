@@ -72,5 +72,25 @@ object BatteryRules {
         }
     }
 
+    /** Spec 023: buds within this many percent show one number. */
+    const val SAME_BUDS = 10
+
+    /**
+     * Spec 023 US2: the levels of a pill for the top bar. Buds within [SAME_BUDS] percent show one number (the lower one).
+     * The case shows only when no bud level is known.
+     */
+    fun compact(pill: Pill): List<Level> {
+        if (pill.device != Device.BUDS) return pill.levels
+        val left = pill.levels.firstOrNull { it.part == Part.LEFT }
+        val right = pill.levels.firstOrNull { it.part == Part.RIGHT }
+        val case = pill.levels.firstOrNull { it.part == Part.CASE }
+        return when {
+            left != null && right != null && kotlin.math.abs(left.percent - right.percent) <= SAME_BUDS ->
+                listOf(Level(Part.LEVEL, minOf(left.percent, right.percent), left.charging || right.charging))
+            left != null || right != null -> listOfNotNull(left, right)
+            else -> listOfNotNull(case)
+        }
+    }
+
     private fun fresh(at: Long, now: Long) = now - at <= MAX_AGE_MS
 }
