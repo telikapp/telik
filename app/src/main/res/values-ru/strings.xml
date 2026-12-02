@@ -339,7 +339,6 @@
     <string name="home_entry_telik">Настройки Телика</string>
     <string name="home_entry_settings">Настройки</string>
     <string name="home_entry_search">Поиск</string>
-    <string name="home_entry_input">Вход</string>
     <string name="home_notifications">Уведомления</string>
     <string name="home_notifications_hint">OK: убрать · Назад: закрыть</string>
     <string name="home_notifications_empty">Уведомлений нет</string>
@@ -359,7 +358,6 @@
     <string name="home_edit_show">Показать</string>
     <string name="home_edit_info">О приложении</string>
     <string name="home_edit_done">Готово</string>
-    <string name="home_fav_title">Избранное</string>
     <string name="home_apps_title">Приложения</string>
     <string name="home_recent_title">Недавние</string>
     <string name="home_cw_title">Продолжить просмотр</string>

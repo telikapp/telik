@@ -128,9 +128,7 @@ class NowPlayingWatcher(private val context: Context) {
     /** 008: skip by [seconds] from the current position, by a seek of the active session. */
     fun skipBy(seconds: Double) {
         val c = active() ?: return
-        val s = c.playbackState ?: return
-        val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
-        val now = s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L
+        val now = livePosition(c.playbackState ?: return)
         val max = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: Long.MAX_VALUE
         c.transportControls.seekTo((now + (seconds * 1000).toLong()).coerceIn(0L, max))
     }
@@ -164,12 +162,14 @@ class NowPlayingWatcher(private val context: Context) {
             canNext = (c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             actions = c.playbackState?.actions ?: 0L,
             durationMs = m.getLong(MediaMetadata.METADATA_KEY_DURATION),
-            positionMs = c.playbackState?.let { s ->
-                // The position of the last update, moved on by the time since, at the playback speed.
-                val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
-                (s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L).coerceAtLeast(0L)
-            } ?: 0L,
+            positionMs = c.playbackState?.let { livePosition(it).coerceAtLeast(0L) } ?: 0L,
         )
+    }
+
+    /** The position of the last update, moved on by the time since, at the playback speed. */
+    private fun livePosition(s: PlaybackState): Long {
+        val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
+        return s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L
     }
 
 }

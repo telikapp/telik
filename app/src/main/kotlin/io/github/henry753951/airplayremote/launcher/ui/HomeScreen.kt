@@ -17,22 +17,18 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.animateColorAsState
 import io.github.henry753951.airplayremote.launcher.WatchNextItem
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
 import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.geometry.Offset
 import io.github.henry753951.airplayremote.launcher.Ambient
@@ -41,7 +37,6 @@ import io.github.henry753951.airplayremote.launcher.Recent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -52,13 +47,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,9 +59,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
@@ -82,7 +73,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,7 +91,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -297,7 +286,6 @@ internal fun HomeScreen(
             }
         }
     }
-    val pillFocus: () -> Unit = remember { { info.value = null; focusStamp.intValue++ } }
     // 006 US9: the weather of the clock and the forecast. Read only in Clock and FocusTitle.
     val weather = remember { mutableStateOf<io.github.henry753951.airplayremote.weather.WeatherReport?>(null) }
     val weatherCtx = LocalContext.current.applicationContext
@@ -362,7 +350,7 @@ internal fun HomeScreen(
                         RoundControl(Icons.Default.Search, searchLabel, fancy, labelFocus(searchLabel), onClick = onSearch)
                         RoundControl(Icons.Default.Tune, settingsLabel, fancy, labelFocus(settingsLabel), onClick = onSettings)
                         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                            BatteryPills(state.batteries, fancy)
+                            BatteryPills(state.batteries)
                         }
                         // 017 US5, spec 023 FR-002: the bell always shows. The unread count is a red badge.
                         val bellLabel = stringResource(R.string.home_notifications)
@@ -544,7 +532,7 @@ internal fun HomeScreen(
             )
         }
         state.editingFavorite?.let { key ->
-            ModalMenu(favoriteTitle(key, state), fancy) { first ->
+            ModalMenu(favoriteTitle(key, state)) { first ->
                 if (!state.favoritesSuggested) {
                     MenuButton(stringResource(R.string.home_edit_left), fancy, first) { onMoveFavorite(key, -1) }
                     MenuButton(stringResource(R.string.home_edit_right), fancy) { onMoveFavorite(key, 1) }
@@ -561,7 +549,7 @@ internal fun HomeScreen(
             val app = state.editTiles.firstOrNull { it.packageName == pkg }
             val favKey = Favorites.APP + pkg
             val ownApp = pkg == LocalContext.current.packageName
-            ModalMenu(app?.label ?: pkg, fancy) { first ->
+            ModalMenu(app?.label ?: pkg) { first ->
                 MenuButton(stringResource(R.string.home_menu_open), fancy, first) { onAppMenu(null); app?.let(onLaunch) }
                 state.menuShortcuts.forEach { (id, label) ->
                     MenuButton(label, fancy) { onAppMenu(null); onShortcut(pkg, id) }
@@ -662,14 +650,9 @@ private fun TileRow(
     val mod = Modifier.fillMaxWidth()
         .onPlaced { tops[index] = it.positionInParent().y.toInt() }
         .onFocusChanged { if (it.hasFocus) onFocus(index) }
-    val arrangement = Arrangement.spacedBy(Gap)
-    if (scrollable) {
-        Row(
-            mod.horizontalScroll(rememberScrollState()).padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp),
-            horizontalArrangement = arrangement,
-        ) { content() }
-    } else {
-        Row(mod.padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp), horizontalArrangement = arrangement) { content() }
+        .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+    Row(mod.padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        content()
     }
 }
 
@@ -863,7 +846,7 @@ private fun Clock(weather: State<io.github.henry753951.airplayremote.weather.Wea
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // 006 US9: the weather is focusable; its focus shows the forecast in the title area.
         weather.value?.let { report ->
-            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}, null) { color ->
+            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}) { color ->
                 Row(Modifier.padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
@@ -936,7 +919,7 @@ private fun NotificationList(
                     }
                     Control(
                         fancy, if (i == 0) Modifier.fillMaxWidth().focusRequester(first) else Modifier.fillMaxWidth(),
-                        RoundedCornerShape(18.dp), {}, { onDismiss(n) }, null, platter = Color.White.copy(alpha = 0.08f),
+                        RoundedCornerShape(18.dp), {}, { onDismiss(n) }, platter = Color.White.copy(alpha = 0.08f),
                     ) { color ->
                         Row(
                             Modifier.fillMaxWidth().padding(14.dp),
@@ -986,7 +969,7 @@ private fun MenuButton(label: String, fancy: Boolean, modifier: Modifier = Modif
 
 /** Centered glass menu over a dim screen, with the title of the app. Back closes it (in the activity). */
 @Composable
-private fun ModalMenu(title: String, fancy: Boolean, content: @Composable (Modifier) -> Unit) {
+private fun ModalMenu(title: String, content: @Composable (Modifier) -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
@@ -1022,7 +1005,6 @@ private fun PermissionHint(text: String, fancy: Boolean, onAllow: () -> Unit, on
     }
 }
 
-/** Label under a tile: only the tile in focus shows it (Apple TV Home screen). */
 /** A Watch Next card (US5): the art, the progress, and the title in the title area on focus. */
 @Composable
 private fun WatchNextCard(item: WatchNextItem, fancy: Boolean, modifier: Modifier, onFocused: (FocusInfo) -> Unit, onClick: () -> Unit) {
@@ -1098,6 +1080,7 @@ private fun rememberAppLabel(pkg: String): String? {
     }
 }
 
+/** Label under a tile: only the tile in focus shows it (Apple TV Home screen). */
 @Composable
 private fun FocusLabel(text: String, visible: Boolean) {
     // With the large title on screen, the name shows once: there, not under the tile.
@@ -1280,7 +1263,7 @@ private fun speakerLine(s: SpeakerOutputState): String = when {
     else -> stringResource(R.string.speaker_home_sub)
 }
 
-/** A large glass card in the Telik row: the entry's icon, its name and its state. */
+/** A problem shows in the title area only when it stays this long, so a short state change does not blink. */
 private const val ATTENTION_DELAY_MS = 1_500L
 
 @Composable
@@ -1370,7 +1353,7 @@ private fun ActionButton(
     label: String, fancy: Boolean, modifier: Modifier = Modifier, wide: Boolean = false,
     icon: ImageVector? = null, onClick: () -> Unit,
 ) {
-    Control(fancy, modifier, CircleShape, {}, onClick, null) { color ->
+    Control(fancy, modifier, CircleShape, {}, onClick) { color ->
         Row(
             (if (wide) Modifier.fillMaxWidth() else Modifier).padding(horizontal = 22.dp).height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1385,7 +1368,7 @@ private fun ActionButton(
 /** Spec 021 D3: a round button with one icon, as the transport controls of the tvOS player. */
 @Composable
 private fun IconControl(icon: ImageVector, label: String, fancy: Boolean, onClick: () -> Unit) {
-    Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick, null) { color ->
+    Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick) { color ->
         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(28.dp), tint = color) }
     }
 }
@@ -1400,7 +1383,7 @@ private fun RoundControl(
     badge: String? = null, badgeColor: Color = Color(0xFFFF453A), onClick: () -> Unit,
 ) {
     Box(Modifier.size(48.dp)) {
-        Control(fancy, Modifier.size(48.dp), CircleShape, onFocused, onClick, null) { color ->
+        Control(fancy, Modifier.size(48.dp), CircleShape, onFocused, onClick) { color ->
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(22.dp), tint = color) }
         }
         if (badge != null) {
@@ -1442,7 +1425,6 @@ private fun Control(
     shape: Shape,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
     platter: Color = Color.White.copy(alpha = 0.14f),
     content: @Composable (Color) -> Unit,
 ) {
@@ -1451,7 +1433,7 @@ private fun Control(
     val bg by androidx.compose.animation.animateColorAsState(if (focused) Color.White else platter, tween(time), label = "platter")
     val fg by androidx.compose.animation.animateColorAsState(if (focused) ControlInk else Color.White, tween(time), label = "ink")
     FocusTile(
-        fancy, modifier.onFocusChanged { focused = it.isFocused }, false, onFocused, onClick, onLongClick,
+        fancy, modifier.onFocusChanged { focused = it.isFocused }, false, onFocused, onClick, null,
         grow = 1.1f, shadow = false, plain = true, clipShape = shape,
     ) {
         Box(Modifier.background(bg, shape)) { content(fg) }
@@ -1554,27 +1536,22 @@ private fun FocusTile(
                             ),
                         )
                     }
-                    if (selected) {
-                        drawRoundRect(
-                            Color(0xFF5AC8FA),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                        )
-                    }
+                    if (selected) focusFrame(SelectedFrame)
                 } else if (t > 0f) {
                     // Plain look (effects off or slow frames): the white frame.
-                    drawRoundRect(
-                        Color.White.copy(alpha = t),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                    )
+                    focusFrame(Color.White.copy(alpha = t))
                 } else if (selected) {
-                    drawRoundRect(
-                        Color(0xFF5AC8FA),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                    )
+                    focusFrame(SelectedFrame)
                 }
             },
     ) { content() }
 }
+
+/** The frame of the tile in move mode. */
+private val SelectedFrame = Color(0xFF5AC8FA)
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.focusFrame(color: Color) = drawRoundRect(
+    color,
+    cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
+    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
+)
