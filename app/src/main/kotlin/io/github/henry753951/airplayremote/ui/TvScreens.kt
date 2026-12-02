@@ -83,8 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.henry753951.airplayremote.remote.input.RemoteAccessibilityService
 import io.github.henry753951.airplayremote.remote.input.LocalAdbDriver
 import io.github.henry753951.airplayremote.remote.RemoteState
@@ -802,14 +801,7 @@ private fun launcherItems(): List<TvItem> {
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         isDefault = HomeRole.isDefault(ctx)
     }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) isDefault = HomeRole.isDefault(ctx)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isDefault = HomeRole.isDefault(ctx) }
     return HomeRole.rows(isDefault).map { row ->
         when (row) {
             HomeRole.Row.MAKE_DEFAULT -> TvItem(
@@ -841,15 +833,8 @@ private fun generalItems(viewModel: MainViewModel, onRename: () -> Unit): List<T
     val serverName by viewModel.pref(Prefs.SERVER_NAME).collectAsState()
     val launchOnConnect by viewModel.pref(Prefs.LAUNCH_ON_CONNECT).collectAsState()
     val ctx = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     var hasOverlayPermission by remember { mutableStateOf(canAutoLaunch(ctx)) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) hasOverlayPermission = canAutoLaunch(ctx)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasOverlayPermission = canAutoLaunch(ctx) }
     val autoLaunch = launchOnConnect && hasOverlayPermission
     return listOf(
         TvItem(stringResource(R.string.tv_name), stringResource(R.string.tv_name_desc), value = serverName, onClick = onRename),
