@@ -10,4 +10,4 @@
 - [x] T006 Measure the true width of the pills (`wrapContentWidth`) and keep the sizes in `TopBar.Fit`, with unit
   tests for `Fit` (FR-003).
 - [x] T007 Run the unit tests, the release build and lint on the Mac.
-- [ ] T008 The `android` job passes on the pull request of T006.
+- [x] T008 The `android` job passes on the pull request of T006. Run 46875444639.
