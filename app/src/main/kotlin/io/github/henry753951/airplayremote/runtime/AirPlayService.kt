@@ -347,6 +347,13 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             }
         }
         lifecycleScope.launch {
+            // Spec 017 plan D5: this service holds the link to the iPhone.
+            prefs.observe { this[Prefs.IPHONE_NOTIFICATIONS] }.collect { on ->
+                if (on) io.github.henry753951.airplayremote.ancs.IphoneNotifications.start(this@AirPlayService)
+                else io.github.henry753951.airplayremote.ancs.IphoneNotifications.stop()
+            }
+        }
+        lifecycleScope.launch {
             prefs.observe { this[Prefs.MCP_ENABLED] to this[Prefs.CLOUD_ENABLED] }.collect {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     io.github.henry753951.airplayremote.cloud.CloudTunnel.sync(this@AirPlayService)
@@ -659,6 +666,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         stopServer()
         shortcuts.stop()
         mcp.stop()
+        io.github.henry753951.airplayremote.ancs.IphoneNotifications.stop()
         io.github.henry753951.airplayremote.cloud.CloudTunnel.stop()
         remote.close()
         dacpPlayer.release()

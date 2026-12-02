@@ -81,6 +81,24 @@ text.
 1. **Given** the private mode is on, **When** a message comes, **Then** the panel shows the app and the sender only.
 2. **Given** an app is off in the filter, **When** its notification comes, **Then** no panel shows.
 
+### User Story 5 - Read the notifications later on the Home screen (Priority: P2)
+
+The Home screen of Telik has a bell with the number of unread notifications. OK on the bell opens a list at the right
+side: the iPhone notifications first, then the notifications of the TV. Each card has the app icon, the app name, the
+title, the text and the time.
+
+**Why this priority**: A panel shows for 8 seconds only. The owner wants to read what came while away.
+
+**Independent Test**: Send two messages to the iPhone, open the Home screen and press OK on the bell.
+
+**Acceptance Scenarios**:
+
+1. **Given** two new notifications, **When** the Home screen opens, **Then** the bell shows 2.
+2. **Given** the list is open, **When** the user presses OK on a card, **Then** the card goes away. For an iPhone
+   notification, the iPhone also removes it.
+3. **Given** the private mode is on, **When** the list opens, **Then** the cards show no text.
+4. **Given** the list is open, **When** the user presses Back, **Then** the list closes and the bell shows 0.
+
 ### Edge Cases
 
 - The iPhone is out of Bluetooth range: no panel, and the link comes back when the iPhone is near again.
@@ -102,6 +120,8 @@ text.
 - **FR-005**: The owner MUST be able to turn the feature off, filter apps, and turn on the private mode.
 - **FR-006**: Telik MUST keep the text of notifications in memory only. The log MUST hold no title and no text.
 - **FR-007**: The feature MUST be off by default.
+- **FR-008**: The Home screen MUST show a bell with the number of unread notifications and a list of the notifications
+  of the iPhone and of the TV.
 
 ### Key Entities
 
