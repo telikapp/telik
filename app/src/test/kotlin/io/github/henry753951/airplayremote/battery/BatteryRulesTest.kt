@@ -1,6 +1,7 @@
 package io.github.henry753951.airplayremote.battery
 
 import io.github.henry753951.airplayremote.battery.BatteryRules.Device
+import io.github.henry753951.airplayremote.battery.BatteryRules.Level
 import io.github.henry753951.airplayremote.battery.BatteryRules.Part
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,6 +90,79 @@ class BatteryRulesTest {
         v = BatteryRules.buds(v, max, -60, 0)
         v = BatteryRules.buds(v, pro, -60, 0)
         assertEquals(listOf(Device.IPHONE, Device.BUDS, Device.HEADPHONES), BatteryRules.pills(v, 0, true).map { it.device })
+    }
+
+    // Spec 022: headsets connected over Bluetooth classic.
+
+    @Test fun headsetLevel() {
+        val v = BatteryRules.headset(BatteryRules.Values(), "k", "AirPods Max", 25)
+        val p = BatteryRules.pills(v, 0, false).single()
+        assertEquals(Device.HEADPHONES, p.device)
+        assertEquals("AirPods Max", p.name)
+        assertEquals(Level(Part.LEVEL, 25, false), p.levels.single())
+    }
+
+    @Test fun headsetUnknownLevelShowsNothing() {
+        val v = BatteryRules.headset(BatteryRules.Values(), "k", "AirPods Max", 25)
+        assertTrue(BatteryRules.headset(v, "k", "AirPods Max", -1).headsets.isEmpty())
+        assertTrue(BatteryRules.headset(BatteryRules.Values(), "k", "Max", 101).headsets.isEmpty())
+    }
+
+    @Test fun headsetGoneOnDisconnect() {
+        val v = BatteryRules.headset(BatteryRules.Values(), "k", "AirPods Max", 25)
+        assertTrue(BatteryRules.pills(BatteryRules.headsetGone(v, "k"), 0, false).isEmpty())
+        assertEquals(v, BatteryRules.headsetGone(v, "other"))
+    }
+
+    @Test fun headsetHasNoAgeLimit() {
+        val v = BatteryRules.headset(BatteryRules.Values(), "k", "Sony WH-1000XM5", 70)
+        assertEquals(1, BatteryRules.pills(v, 60 * minute, false).size)
+    }
+
+    @Test fun budsFrameWinsOverHeadset() {
+        val ble = BatteryRules.buds(BatteryRules.Values(), pro, -60, 0)
+        val v = BatteryRules.headset(ble, "k", "Andrew's AirPods Pro", 70)
+        val p = BatteryRules.pills(v, 0, false).single()
+        assertEquals("AirPods Pro 2", p.name)
+        assertEquals(listOf(Part.LEFT, Part.RIGHT, Part.CASE), p.levels.map { it.part })
+    }
+
+    @Test fun headsetWinsOverSingleFrame() {
+        val ble = BatteryRules.buds(BatteryRules.Values(), max, -60, 0)
+        val v = BatteryRules.headset(ble, "k", "AirPods Max", 30)
+        val p = BatteryRules.pills(v, 0, false).single()
+        assertEquals(30, p.levels.single().percent)
+        assertFalse(p.levels.single().charging)
+    }
+
+    @Test fun headsetWinsOverCaseOnlyFrame() {
+        val ble = BatteryRules.buds(BatteryRules.Values(), pro.copy(left = null, right = null), -60, 0)
+        val v = BatteryRules.headset(ble, "k", "AirPods Pro", 50)
+        val p = BatteryRules.pills(v, 0, false).single()
+        assertEquals(Device.BUDS, p.device)
+        assertEquals("AirPods Pro", p.name)
+        assertEquals(50, p.levels.single().percent)
+    }
+
+    @Test fun otherFamiliesKeepTwoPills() {
+        val ble = BatteryRules.buds(BatteryRules.Values(), pro, -60, 0)
+        val v = BatteryRules.headset(ble, "k", "AirPods Max", 40)
+        assertEquals(listOf("AirPods Pro 2", "AirPods Max"), BatteryRules.pills(v, 0, false).map { it.name })
+        val other = BatteryRules.headset(ble, "k", "Sony WH-1000XM5", 40)
+        assertEquals(2, BatteryRules.pills(other, 0, false).size)
+    }
+
+    @Test fun oldFrameDoesNotHideHeadset() {
+        val ble = BatteryRules.buds(BatteryRules.Values(), pro, -60, 0)
+        val v = BatteryRules.headset(ble, "k", "AirPods Pro", 50)
+        assertEquals(listOf(50), BatteryRules.pills(v, 11 * minute, false).single().levels.map { it.percent })
+    }
+
+    @Test fun family() {
+        assertEquals(BatteryRules.Family.MAX, BatteryRules.family("AirPods Max"))
+        assertEquals(BatteryRules.Family.PRO, BatteryRules.family("AirPods Pro 3"))
+        assertEquals(BatteryRules.Family.AIRPODS, BatteryRules.family("airpods 4"))
+        assertEquals(null, BatteryRules.family("Sony WH-1000XM5"))
     }
 
     @Test fun compactBuds() {

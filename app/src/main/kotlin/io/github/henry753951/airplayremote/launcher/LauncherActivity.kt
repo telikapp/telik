@@ -33,6 +33,7 @@ import io.github.henry753951.airplayremote.ancs.IphoneLink
 import io.github.henry753951.airplayremote.battery.AirPodsScanner
 import io.github.henry753951.airplayremote.battery.BatteryRules
 import io.github.henry753951.airplayremote.battery.BatteryStore
+import io.github.henry753951.airplayremote.battery.HeadsetBattery
 import io.github.henry753951.airplayremote.get
 import io.github.henry753951.airplayremote.hasLocalNetwork
 import io.github.henry753951.airplayremote.runtime.AirPlayService
@@ -192,8 +193,11 @@ class LauncherActivity : ComponentActivity() {
         if (::telik.isInitialized) telik.bind()
         if (::nowPlaying.isInitialized) nowPlaying.start()
         syncLocalNetwork()
-        // 020 plan D3: AirPods scans only while the Home screen shows.
-        if (getSharedPreferences(Prefs.NAME, MODE_PRIVATE)[Prefs.BATTERY_NEARBY]) AirPodsScanner.start(this)
+        // 020 plan D3 and 022 plan D2: battery reads only while the Home screen shows.
+        if (getSharedPreferences(Prefs.NAME, MODE_PRIVATE)[Prefs.BATTERY_NEARBY]) {
+            AirPodsScanner.start(this)
+            HeadsetBattery.start(this)
+        }
     }
 
     /** 020 plan D4: the battery pills. The clock removes old values. */
@@ -259,6 +263,7 @@ class LauncherActivity : ComponentActivity() {
         if (::telik.isInitialized) telik.unbind()
         if (::nowPlaying.isInitialized) nowPlaying.stop()
         AirPodsScanner.stop()
+        HeadsetBattery.stop()
         super.onStop()
     }
 

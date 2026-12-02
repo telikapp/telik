@@ -17,7 +17,15 @@ object BatteryRules {
 
     data class Buds(val frame: ProximityPairing.Frame, val rssi: Int, val at: Long)
 
-    data class Values(val iphone: Iphone? = null, val buds: Map<Int, Buds> = emptyMap())
+    /** Spec 022: a headset connected over Bluetooth classic. Android gives only the level. */
+    data class Headset(val name: String, val level: Int)
+
+    /** [headsets]: the connected devices by a key that stays in memory (the address). */
+    data class Values(
+        val iphone: Iphone? = null,
+        val buds: Map<Int, Buds> = emptyMap(),
+        val headsets: Map<String, Headset> = emptyMap(),
+    )
 
     enum class Device { IPHONE, BUDS, HEADPHONES }
 
@@ -47,28 +55,69 @@ object BatteryRules {
         return values.copy(buds = values.buds + (frame.model to Buds(frame, rssi, now)))
     }
 
+    /**
+     * Spec 022: a new level of a connected device. A level outside 0 to 100 (Android gives -1 for "unknown") removes
+     * the device, so Telik shows no guess.
+     */
+    fun headset(values: Values, key: String, name: String, level: Int): Values =
+        if (level !in 0..100) headsetGone(values, key)
+        else values.copy(headsets = values.headsets + (key to Headset(name, level)))
+
+    /** Spec 022: the device disconnected. */
+    fun headsetGone(values: Values, key: String): Values =
+        if (key in values.headsets) values.copy(headsets = values.headsets - key) else values
+
     /** Frames of one scan window come in this time. */
     private const val SAME_SCAN_MS = 10_000L
 
     /**
-     * The pills to show, the iPhone first. [linkUp]: the link to the iPhone is up, so its value stays (plan D1).
+     * The pills to show: the iPhone, the AirPods frames, then the connected devices. [linkUp]: the link to the iPhone
+     * is up, so its value stays (plan D1). Spec 022 plan D3: one product gives one pill.
      */
     fun pills(values: Values, now: Long, linkUp: Boolean): List<Pill> = buildList {
         values.iphone?.takeIf { linkUp || fresh(it.at, now) }?.let {
             add(Pill(Device.IPHONE, "iPhone", listOf(Level(Part.LEVEL, it.level, false))))
         }
-        values.buds.values.filter { fresh(it.at, now) }.sortedBy { it.frame.model }.forEach { b ->
-            val f = b.frame
-            if (f.isSingle) {
-                f.single?.let { add(Pill(Device.HEADPHONES, f.name, listOf(Level(Part.LEVEL, it, f.singleCharging)))) }
-            } else {
-                val levels = listOfNotNull(
-                    f.left?.let { Level(Part.LEFT, it, f.leftCharging) },
-                    f.right?.let { Level(Part.RIGHT, it, f.rightCharging) },
-                    f.case?.let { Level(Part.CASE, it, f.caseCharging) },
-                )
-                if (levels.isNotEmpty()) add(Pill(Device.BUDS, f.name, levels))
-            }
+        val frames = values.buds.values.filter { fresh(it.at, now) }.sortedBy { it.frame.model }
+            .mapNotNull { budsPill(it.frame) }
+        val headsets = values.headsets.entries.sortedBy { it.key }.map { it.value }
+        // A connected device of the same family as a frame with left or right gives no pill.
+        val shown = headsets.filter { h ->
+            val family = family(h.name)
+            frames.none { family != null && family(it.name) == family && it.hasBuds }
+        }
+        val replaced = shown.mapNotNull { family(it.name) }.toSet()
+        frames.filter { it.hasBuds || family(it.name) !in replaced }.forEach { add(it) }
+        shown.forEach { h ->
+            val device = if (family(h.name) == Family.MAX || family(h.name) == null) Device.HEADPHONES else Device.BUDS
+            add(Pill(device, h.name, listOf(Level(Part.LEVEL, h.level, false))))
+        }
+    }
+
+    private fun budsPill(f: ProximityPairing.Frame): Pill? {
+        if (f.isSingle) {
+            return f.single?.let { Pill(Device.HEADPHONES, f.name, listOf(Level(Part.LEVEL, it, f.singleCharging))) }
+        }
+        val levels = listOfNotNull(
+            f.left?.let { Level(Part.LEFT, it, f.leftCharging) },
+            f.right?.let { Level(Part.RIGHT, it, f.rightCharging) },
+            f.case?.let { Level(Part.CASE, it, f.caseCharging) },
+        )
+        return if (levels.isEmpty()) null else Pill(Device.BUDS, f.name, levels)
+    }
+
+    private val Pill.hasBuds get() = levels.any { it.part == Part.LEFT || it.part == Part.RIGHT }
+
+    /** Spec 022 plan D3: the product family in a name. A renamed device keeps it in most cases. */
+    enum class Family { MAX, PRO, AIRPODS }
+
+    fun family(name: String): Family? {
+        val n = name.lowercase(java.util.Locale.ROOT)
+        return when {
+            "airpods max" in n -> Family.MAX
+            "airpods pro" in n -> Family.PRO
+            "airpods" in n -> Family.AIRPODS
+            else -> null
         }
     }
 
