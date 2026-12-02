@@ -75,7 +75,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Input
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -145,7 +144,6 @@ data class HomeState(
     val isDefault: Boolean = true,
     val glass: Boolean = true,
     val editing: String? = null,
-    val menuOpen: Boolean = false,
     /** Changes when Home is pressed while Home is already open. */
     val homeTick: Int = 0,
     val telik: TelikStatus = TelikStatus(),
@@ -210,12 +208,8 @@ internal fun HomeScreen(
     onSettings: () -> Unit,
     onSearch: () -> Unit,
     onSleep: () -> Unit,
-    onMakeDefault: () -> Unit,
-    onRestoreOld: () -> Unit,
-    onToggleGlass: () -> Unit,
     onEdit: (String) -> Unit,
     onCloseEdit: () -> Unit,
-    onMenu: (Boolean) -> Unit,
     onMove: (String, Int) -> Unit,
     onHide: (String, Boolean) -> Unit,
     onInfo: (String) -> Unit,
@@ -340,7 +334,7 @@ internal fun HomeScreen(
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoVerticalBringIntoView) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = SafeV)) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
-                    // Top bar: Telik settings, inputs, search, settings, menu, and the clock.
+                    // Top bar: Telik settings, search, settings, and the clock.
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = SafeH).onFocusChanged { if (it.hasFocus) onRowFocus(-1) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -366,14 +360,8 @@ internal fun HomeScreen(
                                 iconOnly = telikIconOnly, onClick = onTelik,
                             )
                         }
-                        state.inputs.forEach { i ->
-                            Pill(Icons.AutoMirrored.Filled.Input, i.label, fancy, pillFocus, { onToggleFavorite(Favorites.INPUT + i.id) }) {
-                                onInput(i.id)
-                            }
-                        }
                         Pill(Icons.Default.Search, stringResource(R.string.home_entry_search), fancy, pillFocus, iconOnly = true, onClick = onSearch)
                         Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
-                        Pill(Icons.Default.Home, stringResource(R.string.home_entry_home), fancy, pillFocus, iconOnly = true) { onMenu(true) }
                       }
                         // 017 US5: the bell shows when there is a notification.
                         if (state.notifications.isNotEmpty()) {
@@ -585,30 +573,6 @@ internal fun HomeScreen(
                 if (!runCatching { bellFocus.requestFocus() }.getOrDefault(false)) firstTile.requestFocusUntilLanded()
             }
             notificationsShown = state.notificationsOpen
-        }
-
-        if (state.menuOpen) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                val first = remember { FocusRequester() }
-                LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
-                Column(
-                    Modifier.width(360.dp).background(Color(0xF2161A22), RoundedCornerShape(24.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (!state.isDefault) {
-                        MenuButton(stringResource(R.string.home_make_default), fancy, Modifier.focusRequester(first), onClick = onMakeDefault)
-                    }
-                    MenuButton(
-                        stringResource(if (state.glass) R.string.home_glass_on else R.string.home_glass_off),
-                        fancy,
-                        if (state.isDefault) Modifier.focusRequester(first) else Modifier,
-                        onClick = onToggleGlass,
-                    )
-                    MenuButton(stringResource(R.string.home_restore_old), fancy, onClick = onRestoreOld)
-                    MenuButton(stringResource(R.string.home_edit_done), fancy) { onMenu(false) }
-                }
-            }
         }
       }
     }

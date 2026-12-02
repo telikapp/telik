@@ -340,7 +340,6 @@
     <string name="home_entry_settings">Settings</string>
     <string name="home_entry_search">Search</string>
     <string name="home_entry_input">Input</string>
-    <string name="home_entry_home">Home screen</string>
     <string name="home_notifications">Notifications</string>
     <string name="home_notifications_hint">OK: remove · Back: close</string>
     <string name="home_notifications_empty">No notifications</string>
@@ -348,8 +347,12 @@
     <string name="home_restore_old">Go back to the previous Home screen</string>
     <string name="home_restored">Telik Home is off. Open Telik from the app list to turn it on again.</string>
     <string name="home_not_default">Telik is not your Home screen yet</string>
-    <string name="home_glass_on">Glass effect: on</string>
-    <string name="home_glass_off">Glass effect: off</string>
+    <string name="tv_cat_home">Home screen</string>
+    <string name="tv_cat_home_desc">Telik as the Home screen, and the glass effect.</string>
+    <string name="home_make_default_desc">Telik opens when you press Home on the remote.</string>
+    <string name="home_glass">Glass effect</string>
+    <string name="home_glass_desc">Translucent tiles and buttons on the Home screen. Turn it off on a slow TV.</string>
+    <string name="home_restore_old_desc">Turns Telik Home off. The Home screen of the TV maker comes back.</string>
     <string name="home_edit_left">Move left</string>
     <string name="home_edit_right">Move right</string>
     <string name="home_edit_hide">Hide</string>
