@@ -90,4 +90,14 @@ class BatteryRulesTest {
         v = BatteryRules.buds(v, pro, -60, 0)
         assertEquals(listOf(Device.IPHONE, Device.BUDS, Device.HEADPHONES), BatteryRules.pills(v, 0, true).map { it.device })
     }
+
+    @Test fun aRisingIphoneLevelShowsCharging() {
+        var v = BatteryRules.iphone(BatteryRules.Values(), byteArrayOf(30), 0)
+        assertFalse(BatteryRules.pills(v, 0, true).single().levels.single().charging)
+        v = BatteryRules.iphone(v, byteArrayOf(31), 1_000)
+        assertTrue(BatteryRules.pills(v, 2_000, true).single().levels.single().charging)
+        assertFalse(BatteryRules.pills(v, 1_000 + BatteryRules.RISING_MS + 1, true).single().levels.single().charging)
+        v = BatteryRules.iphone(v, byteArrayOf(30), 3_000)
+        assertFalse(BatteryRules.pills(v, 3_000, true).single().levels.single().charging)
+    }
 }

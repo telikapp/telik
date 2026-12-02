@@ -10,6 +10,8 @@ object ProximityPairing {
     private const val UNKNOWN = 0xF
     /** Bytes from the type byte up to the case nibble. */
     private const val MIN_SIZE = 8
+    private const val FULL_LENGTH = 0x19
+    private const val FULL_PREFIX = 0x01
 
     /** A level is a percent, or null when the frame has no value. */
     data class Frame(
@@ -33,7 +35,7 @@ object ProximityPairing {
     private val NAMES = mapOf(
         0x2002 to "AirPods", 0x200F to "AirPods 2", 0x2013 to "AirPods 3",
         0x2019 to "AirPods 4", 0x201B to "AirPods 4",
-        0x200E to "AirPods Pro", 0x2014 to "AirPods Pro 2", 0x2024 to "AirPods Pro 2",
+        0x200E to "AirPods Pro", 0x2014 to "AirPods Pro 2", 0x2024 to "AirPods Pro 2", 0x2027 to "AirPods Pro 3",
         0x200A to "AirPods Max", 0x201F to "AirPods Max",
     )
     private val SINGLE = setOf(0x200A, 0x201F)
@@ -56,6 +58,9 @@ object ProximityPairing {
     private fun parseMessage(data: ByteArray, at: Int): Frame? {
         if (data.size - at < MIN_SIZE) return null
         fun byte(n: Int) = data[at + n].toInt() and 0xFF
+        // Only the full frame (length 0x19, prefix 0x01) has the levels in clear text. The short frame
+        // (length 0x11, prefix 0x06) is encrypted: its bytes are random, so it gives no level.
+        if (byte(1) != FULL_LENGTH || byte(2) != FULL_PREFIX) return null
         val model = byte(3) or (byte(4) shl 8)
         // OpenPods: the low nibble of byte 6 goes with charging bit 0x1, the high nibble with bit 0x2. Bit 0x20 of
         // the status set: the left bud is in the low nibble. Clear: the buds change places.

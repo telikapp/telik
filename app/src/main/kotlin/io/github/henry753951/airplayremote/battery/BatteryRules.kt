@@ -12,7 +12,11 @@ object BatteryRules {
     /** Plan D3: weaker frames are AirPods of a neighbor. */
     const val MIN_RSSI = -85
 
-    data class Iphone(val level: Int, val at: Long)
+    /** [risingAt]: the time of the last rise of [level]. The Battery Service has no charging state, so a rise means charging. */
+    data class Iphone(val level: Int, val at: Long, val risingAt: Long? = null)
+
+    /** Plan D1: the iPhone shows charging this long after the last rise of its level. */
+    const val RISING_MS = 5 * 60_000L
 
     data class Buds(val frame: ProximityPairing.Frame, val rssi: Int, val at: Long)
 
@@ -32,7 +36,14 @@ object BatteryRules {
     /** A new iPhone level. Battery Level is one byte, 0 to 100. */
     fun iphone(values: Values, raw: ByteArray?, now: Long): Values {
         val level = raw?.firstOrNull()?.toInt()?.and(0xFF)?.takeIf { it <= 100 } ?: return values
-        return values.copy(iphone = Iphone(level, now))
+        val old = values.iphone
+        val risingAt = when {
+            old == null -> null
+            level > old.level -> now
+            level < old.level -> null
+            else -> old.risingAt
+        }
+        return values.copy(iphone = Iphone(level, now, risingAt))
     }
 
     /**
@@ -54,7 +65,8 @@ object BatteryRules {
      */
     fun pills(values: Values, now: Long, linkUp: Boolean): List<Pill> = buildList {
         values.iphone?.takeIf { linkUp || fresh(it.at, now) }?.let {
-            add(Pill(Device.IPHONE, "iPhone", listOf(Level(Part.LEVEL, it.level, false))))
+            val charging = it.risingAt != null && now - it.risingAt <= RISING_MS
+            add(Pill(Device.IPHONE, "iPhone", listOf(Level(Part.LEVEL, it.level, charging))))
         }
         values.buds.values.filter { fresh(it.at, now) }.sortedBy { it.frame.model }.forEach { b ->
             val f = b.frame

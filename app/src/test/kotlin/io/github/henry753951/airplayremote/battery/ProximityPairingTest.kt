@@ -77,4 +77,20 @@ class ProximityPairingTest {
         assertNull(ProximityPairing.parse(hex("12 02 00 00")))
         assertNull(ProximityPairing.parse(ByteArray(0)))
     }
+
+    @Test fun airpodsPro3FromTheTv() {
+        // A full frame of AirPods Pro 3 with the case open, caught on 2026-12-02.
+        val f = ProximityPairing.parse(hex("07 19 01 27 20 55 a9 b3 51 00 04 14 db e4 25 83 f6 e0 c5 cd 8e 00 10 69 ba 83 cd"))!!
+        assertEquals(0x2027, f.model)
+        assertEquals("AirPods Pro 3", f.name)
+        // Status 0x55 has bit 0x20 clear, so the high nibble (0xa) is the left bud.
+        assertEquals(100, f.left)
+        assertEquals(90, f.right)
+        assertEquals(30, f.case)
+    }
+
+    @Test fun rejectsEncryptedShortFrames() {
+        assertNull(ProximityPairing.parse(hex("07 11 06 b4 86 96 71 7c be d8 89 d5 36 b6 1a e3 df f9 54")))
+        assertNull(ProximityPairing.parse(hex("07 11 06 2d 20 00 05 ff ff f0 02 91 00 00 00 3f 6b 2f 44")))
+    }
 }
