@@ -40,12 +40,13 @@ private fun BatteryPill(pill: BatteryRules.Pill, fancy: Boolean) {
         BatteryRules.Device.HEADPHONES -> Icons.Default.Headphones
     }
     Row(
-        Modifier.glassPanel(RoundedCornerShape(18.dp), fancy).padding(horizontal = 14.dp).height(36.dp),
+        // Spec 021: a battery value is a status, not a control, so it has no platter, as the clock.
+        Modifier.padding(horizontal = 6.dp).height(40.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = Color.White)
-        PillText(pill.name, Color.White)
+        PillText(pill.name, Color.White.copy(alpha = 0.75f))
         pill.levels.forEach { level ->
             val text = when (level.part) {
                 BatteryRules.Part.LEFT -> stringResource(R.string.battery_left, level.percent)
@@ -61,4 +62,4 @@ private fun BatteryPill(pill: BatteryRules.Pill, fancy: Boolean) {
 
 @Composable
 private fun PillText(text: String, color: Color) =
-    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+    Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
