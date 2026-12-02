@@ -2,7 +2,7 @@
 
 **Feature Branch**: `andrewkomkov/top-row-fit`
 **Created**: 2026-12-02
-**Status**: In work. The TV check found that the label did not come back (FR-003). The fix is open.
+**Status**: In work. The fix of FR-003 passed the TV check. CI of its pull request is open.
 **Input**: The TV check of spec 015 (T040) on 2026-12-02. The TV has three HDMI inputs. When the sleep timer runs, its
 pill shows the minutes and gets wider. The pills on the left then do not fit: the label "Telik settings" is cut at the
 left edge. While the timer pill has the focus, the Home pill is out of view.
