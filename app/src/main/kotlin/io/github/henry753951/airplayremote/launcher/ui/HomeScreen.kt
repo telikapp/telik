@@ -51,6 +51,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -333,22 +334,18 @@ internal fun HomeScreen(
                       // The pills scroll. The clock keeps its place.
                       // 016: the Telik pill loses its label before the pills scroll.
                       var telikIconOnly by remember { mutableStateOf(false) }
-                      var telikFull by remember { mutableIntStateOf(0) }
-                      var telikNow by remember { mutableIntStateOf(0) }
-                      var pillsViewport by remember { mutableIntStateOf(0) }
-                      var pillsContent by remember { mutableIntStateOf(0) }
-                      fun fitPills() {
-                          telikIconOnly = TopBar.telikIconOnly(pillsViewport, pillsContent, telikIconOnly, telikFull - telikNow)
-                      }
+                      val fit = remember { TopBar.Fit() }
                       Row(
                         Modifier.weight(1f)
-                            .onSizeChanged { pillsViewport = it.width; fitPills() }
+                            .onSizeChanged { telikIconOnly = fit.viewport(it.width) }
                             .horizontalScroll(rememberScrollState())
-                            .onSizeChanged { pillsContent = it.width; fitPills() },
+                            // The weight sets a minimum width: without wrap the pills never measure less than the place.
+                            .wrapContentWidth(Alignment.Start)
+                            .onSizeChanged { telikIconOnly = fit.content(it.width) },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                       ) {
-                        Box(Modifier.onSizeChanged { if (!telikIconOnly) telikFull = it.width; telikNow = it.width; fitPills() }) {
+                        Box(Modifier.onSizeChanged { telikIconOnly = fit.telik(it.width) }) {
                             Pill(
                                 Icons.Default.Settings, stringResource(R.string.home_entry_telik), fancy, pillFocus,
                                 iconOnly = telikIconOnly, onClick = onTelik,

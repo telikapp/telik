@@ -9,4 +9,29 @@ object TopBar {
         label <= 0 -> true
         else -> content + label > viewport
     }
+
+    /** The sizes from the layout callbacks. They come in any order, so the full Telik pill is the widest one seen. */
+    class Fit {
+        var iconOnly = false
+            private set
+        private var viewport = 0
+        private var content = 0
+        private var telikFull = 0
+        private var telikNow = 0
+
+        fun viewport(width: Int): Boolean { viewport = width; return update() }
+
+        fun content(width: Int): Boolean { content = width; return update() }
+
+        fun telik(width: Int): Boolean {
+            telikFull = maxOf(telikFull, width)
+            telikNow = width
+            return update()
+        }
+
+        private fun update(): Boolean {
+            iconOnly = telikIconOnly(viewport, content, iconOnly, telikFull - telikNow)
+            return iconOnly
+        }
+    }
 }
