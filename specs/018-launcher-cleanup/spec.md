@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: In progress. The code is next.
+**Status**: Code done. The checks on the TV are open (tasks.md).
 
 **Input**: The owner, 2026-12-02: "можешь убрать кнопки с hdmi выходами из лаунчера - я на пульте норм переключаюсь"
 and "и то что щас в иконке Дом - можно в настройки телека убрать".

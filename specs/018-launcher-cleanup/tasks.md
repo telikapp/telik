@@ -6,23 +6,23 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 1: Shared logic
 
-- [ ] T001 Add the shared object with the pure rules `route` and `rows`. `launcher/HomeRole.kt`
-- [ ] T002 Add unit tests for `route` and `rows`. `launcher/HomeRoleTest.kt` in `app/src/test`
+- [x] T001 Add the shared object with the pure rules `route` and `rows`. `launcher/HomeRole.kt`
+- [x] T002 Add unit tests for `route` and `rows`. `launcher/HomeRoleTest.kt` in `app/src/test`
 
 ## Phase 2: Home screen (US1, US2)
 
-- [ ] T010 [US1] Remove the HDMI input buttons from the top bar. Keep the input tiles of Favorites. `launcher/ui/HomeScreen.kt`
-- [ ] T011 [US2] Remove the Home button, the menu and its state. Back closes edit mode and the menus. `launcher/ui/HomeScreen.kt`, `launcher/LauncherActivity.kt`
-- [ ] T012 [US2] Read the glass value each time the Home screen comes back to the front. `launcher/LauncherActivity.kt`
+- [x] T010 [US1] Remove the HDMI input buttons from the top bar. Keep the input tiles of Favorites. `launcher/ui/HomeScreen.kt`
+- [x] T011 [US2] Remove the Home button, the menu and its state. Back closes edit mode and the menus. `launcher/ui/HomeScreen.kt`, `launcher/LauncherActivity.kt`
+- [x] T012 [US2] Read the glass value each time the Home screen comes back to the front. `launcher/LauncherActivity.kt`
 
 ## Phase 3: Settings (US2)
 
-- [ ] T020 [US2] Add the page "Home screen" with three rows. `ui/TvScreens.kt`
+- [x] T020 [US2] Add the page "Home screen" with three rows. `ui/TvScreens.kt`
 
 ## Phase 4: Finish
 
-- [ ] T030 Add the strings in three languages, the changelog (English and Russian) and the README lines.
-- [ ] T031 Unit tests, release build and lint pass on the Mac.
+- [x] T030 Add the strings in three languages, the changelog (English and Russian) and the README lines.
+- [x] T031 Unit tests, release build and lint pass (build.sh verify, exit 0).
 
 ## Phase 5: Checks on the TV
 
