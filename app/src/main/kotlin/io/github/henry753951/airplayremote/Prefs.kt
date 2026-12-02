@@ -124,6 +124,12 @@ object Prefs {
     val MCP_ENABLED = bool("mcp_enabled", false)
     /** Spec 012: the Cloudflare tunnel for claude.ai. Off by default (FR-002). */
     val CLOUD_ENABLED = bool("cloud_enabled", false)
+    /** Spec 017: iPhone notifications over Bluetooth LE. Off by default (FR-007). */
+    val IPHONE_NOTIFICATIONS = bool("iphone_notifications", false)
+    /** Spec 017 US4: show the app and the title only. */
+    val IPHONE_PRIVATE = bool("iphone_private", false)
+    /** Spec 017 US4: the bundle ids of the apps that show no panel, one per line. */
+    val IPHONE_APPS_OFF = str("iphone_apps_off", "") { it.length <= 8000 }
     /** Spec 006 US9: the city for the weather. Empty: the city of the time zone. */
     val WEATHER_CITY = str("weather_city", "") { it.length <= 80 && it.none(Char::isISOControl) }
 }

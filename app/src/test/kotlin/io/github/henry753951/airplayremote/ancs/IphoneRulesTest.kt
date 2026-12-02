@@ -1,0 +1,88 @@
+package io.github.henry753951.airplayremote.ancs
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IphoneRulesTest {
+    private val n = Ancs.Notification(5, "ph.telegra.Telegraph", "Мама", "Ты где?", "Ответить", "Отклонить")
+
+    private fun p(uid: Long, actions: Boolean = false) =
+        Panel(uid, "b", "App", "t$uid", "m", if (actions) "Yes" else "", if (actions) "No" else "")
+
+    @Test fun aPanelHasTheAppNameAndTheText() {
+        val panel = IphoneRules.panel(n, "Telegram", emptySet(), private = false, actions = false)!!
+        assertEquals("Telegram", panel.app)
+        assertEquals("Мама", panel.title)
+        assertEquals("Ты где?", panel.message)
+        assertFalse(panel.hasActions)
+    }
+
+    @Test fun thePrivateModeHidesTheText() =
+        assertEquals("", IphoneRules.panel(n, null, emptySet(), private = true, actions = false)!!.message)
+
+    @Test fun anAppThatIsOffGivesNoPanel() =
+        assertNull(IphoneRules.panel(n, null, setOf("ph.telegra.Telegraph"), private = false, actions = false))
+
+    @Test fun actionsAreKeptOnlyWhenTheEventHasThem() =
+        assertTrue(IphoneRules.panel(n, null, emptySet(), private = false, actions = true)!!.hasActions)
+
+    @Test fun withNoNameTheTableGivesOne() {
+        assertEquals("Telegram", IphoneRules.panel(n, null, emptySet(), false, false)!!.app)
+        assertEquals("Mybank", AppNames.name("com.example.mybank"))
+    }
+
+    @Test fun theOffListRoundTrips() {
+        val off = setOf("b.two", "a.one")
+        assertEquals(off, IphoneRules.parseOff(IphoneRules.formatOff(off)))
+        assertEquals(emptySet<String>(), IphoneRules.parseOff("\n \n"))
+    }
+
+    @Test fun parsesTheLookupAnswer() {
+        val json = """{"resultCount":1,"results":[{"trackName":"Telegram Messenger","artworkUrl100":"https://is1.example/a.jpg"}]}"""
+        assertEquals("Telegram Messenger" to "https://is1.example/a.jpg", IphoneRules.parseLookup(json))
+        assertNull(IphoneRules.parseLookup("""{"resultCount":0,"results":[]}"""))
+        assertNull(IphoneRules.parseLookup("not json"))
+    }
+
+    @Test fun anHttpIconIsDropped() {
+        val json = """{"results":[{"trackName":"X","artworkUrl100":"http://a/b.jpg"}]}"""
+        assertEquals("X" to null, IphoneRules.parseLookup(json))
+    }
+
+    @Test fun theQueueShowsOneAtATime() {
+        val q = PanelQueue()
+        assertTrue(q.offer(p(1)))
+        assertFalse(q.offer(p(2)))
+        assertEquals(1L, q.current!!.uid)
+        assertEquals(2L, q.next()!!.uid)
+        assertNull(q.next())
+    }
+
+    @Test fun moreThanThreeWaitingBecomeOneCount() {
+        val q = PanelQueue(max = 3)
+        (1L..6L).forEach { q.offer(p(it)) }
+        assertEquals(listOf(2L, 3L, 4L), List(3) { q.next()!!.uid })
+        assertEquals(2, q.next()!!.more)
+        assertNull(q.next())
+    }
+
+    @Test fun aCallGoesFirstAndTheOldPanelWaits() {
+        val q = PanelQueue()
+        q.offer(p(1))
+        assertTrue(q.offer(p(9, actions = true)))
+        assertEquals(9L, q.current!!.uid)
+        assertEquals(1L, q.next()!!.uid)
+    }
+
+    @Test fun removeTellsWhenThePanelIsOnTheScreen() {
+        val q = PanelQueue()
+        q.offer(p(1))
+        q.offer(p(2))
+        assertFalse(q.remove(2))
+        assertTrue(q.remove(1))
+        assertNull(q.next())
+    }
+}

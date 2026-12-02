@@ -1070,7 +1070,66 @@ private fun remoteItems(viewModel: MainViewModel): List<TvItem> {
             stringResource(R.string.tv_remote_dpad), stringResource(R.string.tv_remote_dpad_short),
             detail = stringResource(R.string.tv_remote_dpad_desc)
         ),
-    ) + shortcutItems(viewModel) + mcpItems(viewModel)
+    ) + shortcutItems(viewModel) + mcpItems(viewModel) + iphoneItems(viewModel)
+}
+
+/** Spec 017: iPhone notifications over Bluetooth LE. The status, the private mode and the apps show while it is on. */
+@Composable
+private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
+    val ctx = LocalContext.current
+    val on by viewModel.pref(Prefs.IPHONE_NOTIFICATIONS).collectAsState()
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result -> if (result.filterKeys { it in io.github.henry753951.airplayremote.ancs.IphoneLink.PERMISSIONS }.values.all { it }) viewModel.set(Prefs.IPHONE_NOTIFICATIONS, true) }
+    val toggleItem = TvItem(
+        stringResource(R.string.setting_iphone), stringResource(R.string.setting_iphone_desc), checked = on,
+        onClick = {
+            when {
+                on -> viewModel.set(Prefs.IPHONE_NOTIFICATIONS, false)
+                io.github.henry753951.airplayremote.ancs.IphoneLink.hasPermissions(ctx) -> viewModel.set(Prefs.IPHONE_NOTIFICATIONS, true)
+                else -> ask.launch(io.github.henry753951.airplayremote.ancs.IphoneLink.PERMISSIONS + android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
+    )
+    if (!on) return listOf(toggleItem)
+    val state by io.github.henry753951.airplayremote.ancs.IphoneLink.state.collectAsState()
+    val name = state.name ?: "TV"
+    val status = stringResource(
+        when (state.status) {
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.OFF -> R.string.tv_state_off
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_PERMISSION -> R.string.setting_iphone_no_permission
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_BLUETOOTH -> R.string.setting_iphone_no_bluetooth
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.WAITING -> R.string.setting_iphone_waiting
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.PAIRING -> R.string.setting_iphone_pairing
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.CONNECTED -> R.string.setting_iphone_connected
+            io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS -> R.string.setting_iphone_no_ancs
+        }
+    )
+    val apps = remember { ctx.getSharedPreferences(io.github.henry753951.airplayremote.ancs.IphoneNotifications.APPS, android.content.Context.MODE_PRIVATE) }
+    val offText by viewModel.pref(Prefs.IPHONE_APPS_OFF).collectAsState()
+    val off = io.github.henry753951.airplayremote.ancs.IphoneRules.parseOff(offText)
+    val appItems = apps.all.filter { (k, v) -> !k.contains('#') && v is String }
+        .map { (k, v) -> k to (v as String) }
+        .sortedBy { it.second.lowercase() }
+        .map { (bundle, appName) ->
+            TvItem(
+                appName, bundle, checked = bundle !in off,
+                onClick = {
+                    val next = if (bundle in off) off - bundle else off + bundle
+                    viewModel.set(Prefs.IPHONE_APPS_OFF, io.github.henry753951.airplayremote.ancs.IphoneRules.formatOff(next))
+                },
+            )
+        }
+    return listOf(
+        toggleItem,
+        TvItem(
+            stringResource(R.string.setting_iphone_status), stringResource(R.string.setting_iphone_status_desc, name),
+            value = status,
+            detail = stringResource(R.string.setting_iphone_howto, name) +
+                if (state.status == io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS) "\n\n" + stringResource(R.string.setting_iphone_no_ancs_desc) else "",
+        ),
+        toggle(viewModel, Prefs.IPHONE_PRIVATE, R.string.setting_iphone_private, R.string.setting_iphone_private_desc),
+    ) + appItems
 }
 
 /** Spec 011: the MCP server for agents. The token and the command show only while it is on. */
