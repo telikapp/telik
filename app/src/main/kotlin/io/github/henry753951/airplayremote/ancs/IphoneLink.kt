@@ -68,6 +68,7 @@ object IphoneLink {
     /** Links dropped for a missing ANCS since the last good link. */
     private var drops = 0
     private const val MAX_DROPS = 3
+    private const val RESTART_MS = 3_000L
 
     fun hasPermissions(context: Context) =
         PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -98,9 +99,6 @@ object IphoneLink {
 
     private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
 
-    /** Spec 019: runs [op] on the GATT queue of this link, after the operations that are already in it. */
-    internal fun queue(op: (BluetoothGatt) -> Boolean) = handler.post { enqueue(op) }
-
     private fun open() {
         val ctx = app ?: return
         if (!hasPermissions(ctx)) {
@@ -129,7 +127,6 @@ object IphoneLink {
         asked.clear()
         busy = false
         reader.reset()
-        IphoneMedia.reset()
     }
 
     private fun advertise(start: Boolean) {
@@ -187,7 +184,6 @@ object IphoneLink {
         busy = false
         tries = 0
         reader.reset()
-        IphoneMedia.reset()
         if (on) _state.value = State(Status.WAITING, _state.value.name)
     }
 
@@ -223,6 +219,15 @@ object IphoneLink {
                         drops++
                         Log.i(TAG, "no ANCS: drop the link ($drops)")
                         server?.cancelConnection(device)
+                        // Spec 028 US2: after an app update the iPhone did not connect again by itself. A new GATT
+                        // server and a new advertisement make it connect, as a switch off and on does.
+                        handler.postDelayed({
+                            if (on && _state.value.status == Status.NO_ANCS) {
+                                Log.i(TAG, "no ANCS: restart the server")
+                                close()
+                                open()
+                            }
+                        }, RESTART_MS)
                     }
                     // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
                     _state.value = State(Status.NO_ANCS, _state.value.name)
@@ -247,8 +252,6 @@ object IphoneLink {
             }
             // Spec 020: the battery of the iPhone, after ANCS.
             IphoneBattery.ops(gatt).forEach(::enqueue)
-            // Spec 019: the media service queues its operations after the ANCS subscriptions.
-            IphoneMedia.onServices(gatt)
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -269,13 +272,12 @@ object IphoneLink {
             when (ch.uuid) {
                 Ancs.NOTIFICATION_SOURCE -> onEvent(ch, value)
                 Ancs.DATA_SOURCE -> onData(value)
-                else -> if (!IphoneMedia.onChanged(ch.uuid, value)) IphoneBattery.onValue(ch, value)
+                else -> IphoneBattery.onValue(ch, value)
             }
         }
 
         override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) IphoneBattery.onValue(ch, value)
-            IphoneMedia.onRead(ch.uuid, value, status)
             next(gatt)
         }
     }
