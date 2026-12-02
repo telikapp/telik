@@ -137,19 +137,13 @@ class VideoPipeline {
     private fun _consumeAndDraw() {
         val st = surfaceTexture ?: return
         val egl = egl ?: return
-        if (window == EGL14.EGL_NO_SURFACE) {
-            // no display: keep consuming so decoder doesn't stall
-            egl.makeCurrent()
-            st.updateTexImage()
-            st.getTransformMatrix(texMatrix)
-            hasFrame = true
-            return
-        }
-        egl.makeCurrent(window)
+        // no display: keep consuming so decoder doesn't stall
+        val shown = window != EGL14.EGL_NO_SURFACE
+        if (shown) egl.makeCurrent(window) else egl.makeCurrent()
         st.updateTexImage()
         st.getTransformMatrix(texMatrix)
         hasFrame = true
-        _render()
+        if (shown) _render()
     }
 
     private fun _render() {
@@ -193,9 +187,6 @@ class VideoPipeline {
                 .onFailure { Log.w(TAG, "Raw YUV shader unavailable; using compatible RGB output", it) }
                 .getOrDefault(0)
         }
-        aPos = GLES20.glGetAttribLocation(program, "aPos")
-        aTex = GLES20.glGetAttribLocation(program, "aTex")
-        uTexMatrix = GLES20.glGetUniformLocation(program, "uTexMatrix")
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
         oesTex = tex[0]
