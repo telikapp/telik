@@ -1,7 +1,5 @@
 package io.github.henry753951.airplayremote.ui
 
-import io.github.henry753951.airplayremote.headphones.HeadphonesController
-import io.github.henry753951.airplayremote.headphones.HeadphonesStatus
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -247,24 +245,21 @@ private fun TvPill(
 
 // ---- service status ----
 
-private enum class TvHealth { READY, BUSY, OFF, ERROR }
-
-private class TvStatus(val health: TvHealth, @StringRes val label: Int)
-
 @Composable
-private fun remoteStatus(viewModel: MainViewModel): TvStatus {
+@StringRes
+private fun remoteStatus(viewModel: MainViewModel): Int {
     val enabled by viewModel.pref(Prefs.REMOTE_ENABLED).collectAsState()
     val status by RemoteState.status.collectAsState()
     val connected by RemoteState.connected.collectAsState()
     return when {
-        !enabled -> TvStatus(TvHealth.OFF, R.string.tv_state_off)
+        !enabled -> R.string.tv_state_off
         // connected tracks a live remote; paired is only the one-off pairing signal
-        status == "running" && connected -> TvStatus(TvHealth.READY, R.string.tv_state_connected)
-        status == "running" -> TvStatus(TvHealth.READY, R.string.tv_state_ready)
-        status == "starting" -> TvStatus(TvHealth.BUSY, R.string.tv_state_starting)
-        status == "waiting" -> TvStatus(TvHealth.BUSY, R.string.tv_state_waiting_network)
-        status == "error" -> TvStatus(TvHealth.ERROR, R.string.tv_state_error)
-        else -> TvStatus(TvHealth.OFF, R.string.tv_state_stopped)
+        status == "running" && connected -> R.string.tv_state_connected
+        status == "running" -> R.string.tv_state_ready
+        status == "starting" -> R.string.tv_state_starting
+        status == "waiting" -> R.string.tv_state_waiting_network
+        status == "error" -> R.string.tv_state_error
+        else -> R.string.tv_state_stopped
     }
 }
 
@@ -303,17 +298,6 @@ internal fun TvHomeEntry.accent(): List<Color> = when (this) {
     TvHomeEntry.HEADPHONES -> listOf(Color(0xFFFF8FD0), Color(0xFFB04DFF))
     TvHomeEntry.HOMEKIT -> listOf(Color(0xFFFFB35C), Color(0xFFFF5E8A))
     TvHomeEntry.SPEAKERS -> listOf(Color(0xFF5CE6B8), Color(0xFF12A58F))
-}
-
-@Composable
-internal fun TelikRowIcon(entry: TvHomeEntry) {
-    Box(
-        Modifier
-            .size(52.dp)
-            .clip(RoundedCornerShape(15.dp))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(entry.accent())),
-        contentAlignment = Alignment.Center,
-    ) { TelikGlyph(entry) }
 }
 
 /** The white mark of a Telik entry, without its tile. */
@@ -750,7 +734,7 @@ private fun TvRootSettings(
         TvItem(stringResource(R.string.tv_cat_audio), stringResource(R.string.tv_cat_audio_desc), link = true,
             onClick = { go(TvPage.AUDIO) }),
         TvItem(stringResource(R.string.tv_cat_remote), stringResource(R.string.tv_cat_remote_desc), link = true,
-            value = stringResource(remote.label), onClick = { go(TvPage.REMOTE) }),
+            value = stringResource(remote), onClick = { go(TvPage.REMOTE) }),
         TvItem(stringResource(R.string.tv_cat_power), stringResource(R.string.tv_cat_power_desc), link = true,
             onClick = { go(TvPage.POWER) }),
         TvItem(stringResource(R.string.tv_cat_home), stringResource(R.string.tv_cat_home_desc), link = true,
@@ -1015,22 +999,6 @@ private fun audioItems(viewModel: MainViewModel): List<TvItem> {
 }
 
 @Composable
-private fun headphonesValue(): String {
-    val status by HeadphonesController.status.collectAsState()
-    return stringResource(
-        when (status) {
-            HeadphonesStatus.IDLE -> R.string.tv_headphones_idle
-            HeadphonesStatus.NEEDS_APPROVAL -> R.string.tv_headphones_needs_approval
-            HeadphonesStatus.NO_DEBUGGING -> R.string.tv_headphones_no_debugging
-            HeadphonesStatus.NOT_PAIRED -> R.string.tv_headphones_not_paired
-            HeadphonesStatus.CONNECTING -> R.string.tv_headphones_connecting
-            HeadphonesStatus.CONNECTED -> R.string.tv_headphones_connected
-            HeadphonesStatus.NOT_REACHED -> R.string.tv_headphones_not_reached
-        }
-    )
-}
-
-@Composable
 private fun remoteItems(viewModel: MainViewModel): List<TvItem> {
     val ctx = LocalContext.current
     val status = remoteStatus(viewModel)
@@ -1050,7 +1018,7 @@ private fun remoteItems(viewModel: MainViewModel): List<TvItem> {
         toggle(viewModel, Prefs.REMOTE_ENABLED, R.string.tv_remote_enable, R.string.tv_remote_enable_desc),
         TvItem(
             stringResource(R.string.tv_remote_status), stringResource(R.string.tv_remote_status_desc),
-            value = stringResource(status.label)
+            value = stringResource(status)
         ),
         TvItem(
             stringResource(R.string.tv_remote_access), stringResource(R.string.tv_remote_access_desc),
