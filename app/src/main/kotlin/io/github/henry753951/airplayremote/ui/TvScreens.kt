@@ -91,6 +91,10 @@ import io.github.henry753951.airplayremote.remote.input.RemoteAccessibilityServi
 import io.github.henry753951.airplayremote.remote.input.LocalAdbDriver
 import io.github.henry753951.airplayremote.remote.RemoteState
 import io.github.henry753951.airplayremote.Prefs
+import io.github.henry753951.airplayremote.launcher.HomeRole
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.runtime.AirPlayService.ServerState
 import io.github.henry753951.airplayremote.ui.viewmodel.LocalNetworkAccess
@@ -124,7 +128,7 @@ internal enum class TvPage(val parent: TvPage?) {
     HOME(null),
     CAST_GUIDE(HOME), REMOTE_GUIDE(HOME), SPEAKERS(HOME),
     SETTINGS(HOME),
-    GENERAL(SETTINGS), VIDEO(SETTINGS), AUDIO(SETTINGS), REMOTE(SETTINGS), POWER(SETTINGS), DIAGNOSTICS(SETTINGS),
+    GENERAL(SETTINGS), VIDEO(SETTINGS), AUDIO(SETTINGS), REMOTE(SETTINGS), POWER(SETTINGS), LAUNCHER(SETTINGS), DIAGNOSTICS(SETTINGS),
     GRAYSCALE(VIDEO),
     LOGS(DIAGNOSTICS), ADVANCED(DIAGNOSTICS)
 }
@@ -195,7 +199,7 @@ internal fun TvRouter(
                 TvPage.REMOTE_GUIDE -> TvRemoteGuide(viewModel, back, go)
                 TvPage.SPEAKERS -> TvSubPage(stringResource(R.string.speaker_title), back) { HomePodScreen(onLocalNetwork) }
                 TvPage.SETTINGS -> TvRootSettings(viewModel, memo(target), saveFocus(target), back, go)
-                TvPage.GENERAL, TvPage.VIDEO, TvPage.AUDIO, TvPage.REMOTE, TvPage.POWER, TvPage.DIAGNOSTICS ->
+                TvPage.GENERAL, TvPage.VIDEO, TvPage.AUDIO, TvPage.REMOTE, TvPage.POWER, TvPage.LAUNCHER, TvPage.DIAGNOSTICS ->
                     TvCategory(viewModel, target, memo(target), saveFocus(target), back, go)
                 TvPage.GRAYSCALE -> TvGrayscaleScreen(back)
                 TvPage.ADVANCED -> TvSubPage(stringResource(R.string.tv_advanced), back) { SettingsScreen(viewModel) }
@@ -749,6 +753,8 @@ private fun TvRootSettings(
             value = stringResource(remote.label), onClick = { go(TvPage.REMOTE) }),
         TvItem(stringResource(R.string.tv_cat_power), stringResource(R.string.tv_cat_power_desc), link = true,
             onClick = { go(TvPage.POWER) }),
+        TvItem(stringResource(R.string.tv_cat_home), stringResource(R.string.tv_cat_home_desc), link = true,
+            onClick = { go(TvPage.LAUNCHER) }),
         TvItem(stringResource(R.string.tv_cat_diagnostics), stringResource(R.string.tv_cat_diagnostics_desc), link = true,
             onClick = { go(TvPage.DIAGNOSTICS) }),
     )
@@ -771,6 +777,7 @@ private fun TvCategory(
         TvPage.AUDIO -> audioItems(viewModel)
         TvPage.REMOTE -> remoteItems(viewModel)
         TvPage.POWER -> powerItems(viewModel)
+        TvPage.LAUNCHER -> launcherItems()
         else -> diagnosticsItems(viewModel, go)
     }
     val title = stringResource(
@@ -780,6 +787,7 @@ private fun TvCategory(
             TvPage.AUDIO -> R.string.tv_cat_audio
             TvPage.REMOTE -> R.string.tv_cat_remote
             TvPage.POWER -> R.string.tv_cat_power
+            TvPage.LAUNCHER -> R.string.tv_cat_home
             else -> R.string.tv_cat_diagnostics
         }
     )
@@ -799,6 +807,49 @@ private fun TvCategory(
 private fun toggle(viewModel: MainViewModel, pref: io.github.henry753951.airplayremote.BoolPref, title: Int, desc: Int): TvItem {
     val on by viewModel.pref(pref).collectAsState()
     return TvItem(stringResource(title), stringResource(desc), checked = on, onClick = { viewModel.set(pref, !on) })
+}
+
+/** 018: the actions of the old Home menu of the Home screen. The Home screen reads them when it comes back. */
+@Composable
+private fun launcherItems(): List<TvItem> {
+    val ctx = LocalContext.current
+    var isDefault by remember { mutableStateOf(HomeRole.isDefault(ctx)) }
+    var glass by remember { mutableStateOf(HomeRole.glass(ctx)) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isDefault = HomeRole.isDefault(ctx)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) isDefault = HomeRole.isDefault(ctx)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return HomeRole.rows(isDefault).map { row ->
+        when (row) {
+            HomeRole.Row.MAKE_DEFAULT -> TvItem(
+                stringResource(R.string.home_make_default), stringResource(R.string.home_make_default_desc),
+                onClick = {
+                    try { request.launch(HomeRole.requestIntent(ctx)) } catch (_: Exception) {
+                        Toast.makeText(ctx, R.string.home_cannot_open, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+            HomeRole.Row.GLASS -> TvItem(
+                stringResource(R.string.home_glass), stringResource(R.string.home_glass_desc), checked = glass,
+                onClick = { glass = !glass; HomeRole.setGlass(ctx, glass) },
+            )
+            HomeRole.Row.RESTORE -> TvItem(
+                stringResource(R.string.home_restore_old), stringResource(R.string.home_restore_old_desc),
+                onClick = {
+                    HomeRole.restore(ctx)
+                    Toast.makeText(ctx, R.string.home_restored, Toast.LENGTH_LONG).show()
+                    isDefault = HomeRole.isDefault(ctx)
+                },
+            )
+        }
+    }
 }
 
 @Composable
