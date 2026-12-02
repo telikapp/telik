@@ -152,9 +152,6 @@ class OAuthServer(
         return null to null
     }
 
-    @Synchronized
-    fun pendingRequest(id: String): Pending? = pending[id]
-
     // ---- Tokens ----
 
     @Synchronized
