@@ -16,7 +16,6 @@ import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Binder
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -1064,7 +1063,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     )
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.notification_channel),
