@@ -119,9 +119,6 @@
 
     <!-- Notification -->
     <string name="notification_channel">AirPlay Service</string>
-    <string name="notification_title">AirPlay Server Running</string>
-    <string name="notification_text">Accepting AirPlay connections</string>
-    <string name="stop_service">Stop</string>
 
     <!-- Tabs -->
     <string name="tab_overview">Overview</string>
