@@ -34,7 +34,13 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [ ] T043 [US2] (2026-12-02: the pill "AirPods L 20 R 40" with the charge mark showed in 20 s, L 20 in red. The case value was not in the frame.) Check on the TV: open the case of AirPods Pro 3. A pill with left, right and case shows in 10 seconds
   or less. The values match the iPhone. Put only the left bud in the case: the charging mark shows at L, not at R.
 - [x] T044 [US2] Check on the TV: the log line `BatteryScan: model=0x....` gives the numbers of AirPods Pro 3 and
-  AirPods Max. Add them to the table in `battery/ProximityPairing.kt`. 2026-12-02: `model=0x99A2 left=20 right=40 case=null`. The pair with left and right is the AirPods Pro 3. The id of the Max is still to learn.
+  AirPods Max. Add them to the table in `battery/ProximityPairing.kt`. 2026-12-02: 0x99A2 came from an encrypted short frame (see T050). The full frame of AirPods Pro 3 has 0x2027. The Max sent only short frames.
 - [ ] T045 [US2] Check on the TV: AirPods Max show one number.
 - [ ] T046 Check on the TV: open an app over the Home screen. Then `dumpsys bluetooth_manager` shows no scan of
   Telik. The switch off removes the AirPods pills.
+
+## Fixes after the TV check (2026-12-02)
+
+- [x] T050 Read only the full proximity frame (length 0x19, prefix 0x01) in `battery/ProximityPairing.kt`. The short frame (length 0x11, prefix 0x06) is encrypted and gave random pills. Add the model 0x2027 of AirPods Pro 3. Tests in `ProximityPairingTest.kt` use frames caught on the TV.
+- [x] T051 The iPhone pill shows no charging mark: the Battery Service gives only the level (owner: no guess from a rising level), in `battery/BatteryRules.kt`.
+- [ ] T052 Check on the TV: AirPods Max off the stand send a full frame, or only the encrypted short frame.
