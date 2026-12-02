@@ -1071,10 +1071,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
     }
 
-    private fun buildNotification(): Notification {
-        return _buildMediaNotification()
-    }
-
     // One CPU lock for both receivers; eco mode releases it when no client is connected.
     private fun updatePowerPolicy() {
         power.update(foregroundStarted, prefs[Prefs.STANDBY_REACHABLE],
@@ -1085,15 +1081,11 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(),
+            _buildMediaNotification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         )
         foregroundStarted = true
         updatePowerPolicy()
-    }
-
-    private fun shouldLaunchOnConnect(): Boolean {
-        return prefs[Prefs.LAUNCH_ON_CONNECT]
     }
 
     private fun _buildMediaNotification(): Notification {
@@ -1132,7 +1124,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private fun showSession() {
         if (_sessionShown) return
         _sessionShown = true
-        if (shouldLaunchOnConnect()) launchMainActivity()
+        if (prefs[Prefs.LAUNCH_ON_CONNECT]) launchMainActivity()
     }
 
     private fun launchMainActivity() {
