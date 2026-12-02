@@ -68,6 +68,10 @@ object IphoneLink {
     /** Links dropped for a missing ANCS since the last good link. */
     private var drops = 0
     private const val MAX_DROPS = 3
+    private const val RESTART_MS = 3_000L
+    /** Spec 028: the slow tries after the fast drops, 30 s apart, for 5 minutes. */
+    private const val MAX_SLOW = 10
+    private const val SLOW_MS = 30_000L
 
     fun hasPermissions(context: Context) =
         PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -98,9 +102,6 @@ object IphoneLink {
 
     private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
 
-    /** Spec 019: runs [op] on the GATT queue of this link, after the operations that are already in it. */
-    internal fun queue(op: (BluetoothGatt) -> Boolean) = handler.post { enqueue(op) }
-
     private fun open() {
         val ctx = app ?: return
         if (!hasPermissions(ctx)) {
@@ -129,7 +130,6 @@ object IphoneLink {
         asked.clear()
         busy = false
         reader.reset()
-        IphoneMedia.reset()
     }
 
     private fun advertise(start: Boolean) {
@@ -187,7 +187,6 @@ object IphoneLink {
         busy = false
         tries = 0
         reader.reset()
-        IphoneMedia.reset()
         if (on) _state.value = State(Status.WAITING, _state.value.name)
     }
 
@@ -219,10 +218,21 @@ object IphoneLink {
                     // this link: the iPhone connects again while the TV advertises.
                     val device = gatt.device
                     dropClient()
-                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS) {
+                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS + MAX_SLOW) {
                         drops++
-                        Log.i(TAG, "no ANCS: drop the link ($drops)")
-                        server?.cancelConnection(device)
+                        if (drops <= MAX_DROPS) {
+                            Log.i(TAG, "no ANCS: drop the link ($drops)")
+                            server?.cancelConnection(device)
+                        }
+                        // Spec 028 US2: after an app update the system keeps the old link, and iOS shows ANCS on it only
+                        // after a while (80 s in the TV check). Open the link again: fast at first, then every 30 s.
+                        handler.postDelayed({
+                            if (on && _state.value.status == Status.NO_ANCS) {
+                                Log.i(TAG, "no ANCS: open again ($drops)")
+                                close()
+                                open()
+                            }
+                        }, if (drops <= MAX_DROPS) RESTART_MS else SLOW_MS)
                     }
                     // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
                     _state.value = State(Status.NO_ANCS, _state.value.name)
@@ -247,8 +257,6 @@ object IphoneLink {
             }
             // Spec 020: the battery of the iPhone, after ANCS.
             IphoneBattery.ops(gatt).forEach(::enqueue)
-            // Spec 019: the media service queues its operations after the ANCS subscriptions.
-            IphoneMedia.onServices(gatt)
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -269,13 +277,12 @@ object IphoneLink {
             when (ch.uuid) {
                 Ancs.NOTIFICATION_SOURCE -> onEvent(ch, value)
                 Ancs.DATA_SOURCE -> onData(value)
-                else -> if (!IphoneMedia.onChanged(ch.uuid, value)) IphoneBattery.onValue(ch, value)
+                else -> IphoneBattery.onValue(ch, value)
             }
         }
 
         override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) IphoneBattery.onValue(ch, value)
-            IphoneMedia.onRead(ch.uuid, value, status)
             next(gatt)
         }
     }

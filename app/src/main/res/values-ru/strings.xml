@@ -420,12 +420,6 @@
     <string name="battery_case">кейс %1$d</string>
     <string name="battery_percent">%1$d%%</string>
     <string name="battery_charging">Заряжается</string>
-    <string name="home_np_iphone">iPhone · %1$s</string>
-    <string name="setting_iphone_find">Найти iPhone</string>
-    <string name="setting_iphone_find_desc">iPhone включит последний трек на полной громкости. Нужно приложение музыки или подкастов с последним треком. Это не звук «Локатора».</string>
-    <string name="setting_iphone_find_offline">Не подключён</string>
-    <string name="setting_iphone_find_sent">Играет</string>
-    <string name="setting_iphone_find_go">Включить громко</string>
     <string name="iphone_channel">Уведомления iPhone</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Назад: %1$s</string>

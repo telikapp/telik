@@ -67,7 +67,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Input
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
@@ -198,7 +197,6 @@ internal fun HomeScreen(
     onNowPlaying: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onFindIphone: () -> Unit,
     onAllowNowPlaying: () -> Unit,
     onDismissNowPlaying: () -> Unit,
     onAllowListings: () -> Unit,
@@ -336,9 +334,12 @@ internal fun HomeScreen(
                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                     // Spec 023: the top bar. Round controls of one size at fixed places. Counts are badges, so no control
                     // changes its width. The status between the groups uses only the width that is left.
+                    // Spec 023: while the top bar has the focus, the title area shows the focus title (the name of the
+                    // control or the forecast of the weather), also over the Now Playing card.
+                    var topFocused by remember { mutableStateOf(false) }
                     val labelFocus = { label: String -> { info.value = FocusInfo(label, ""); focusStamp.intValue++; Unit } }
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = SafeH).onFocusChanged { if (it.hasFocus) onRowFocus(-1) },
+                        Modifier.fillMaxWidth().padding(horizontal = SafeH).onFocusChanged { topFocused = it.hasFocus; if (it.hasFocus) onRowFocus(-1) },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -365,7 +366,7 @@ internal fun HomeScreen(
 
                     // Title area (the Top Shelf place): a problem, the media that plays, or the item in focus.
                     // Spec 023 FR-005: one height, and a cross-fade when the kind of content changes.
-                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint)
+                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint, topFocused)
                     androidx.compose.animation.AnimatedContent(
                         shelfContent,
                         Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
@@ -381,8 +382,9 @@ internal fun HomeScreen(
                             val a = c.attention
                             val np = c.nowPlaying
                             when {
+                                c.topBar -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
                                 a != null -> AttentionRow(a, fancy) { onAttention(a) }
-                                np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext, onFindIphone)
+                                np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext)
                                 c.nowPlayingHint -> PermissionHint(stringResource(R.string.home_np_hint), fancy, onAllowNowPlaying, onDismissNowPlaying)
                                 c.listingsHint -> PermissionHint(stringResource(R.string.home_listings_hint), fancy, onAllowListings, onDismissListings)
                                 else -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
@@ -1267,7 +1269,7 @@ private const val ATTENTION_DELAY_MS = 1_500L
 @Composable
 private fun NowPlayingCard(
     np: NowPlaying, fancy: Boolean, onFocused: () -> Unit,
-    onOpen: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit, onFindIphone: () -> Unit,
+    onOpen: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1293,8 +1295,7 @@ private fun NowPlayingCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        // 019: the iPhone media names the player app of the iPhone.
-                        np.iphoneApp?.let { stringResource(R.string.home_np_iphone, it) } ?: stringResource(R.string.home_np_title),
+                        stringResource(R.string.home_np_title),
                         color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1,
                     )
                     Text(
@@ -1317,10 +1318,6 @@ private fun NowPlayingCard(
             stringResource(if (np.playing) R.string.home_np_pause else R.string.home_np_play), fancy, onPlayPause,
         )
         if (np.canNext) IconControl(Icons.Default.SkipNext, stringResource(R.string.home_np_next), fancy, onNext)
-        // 019 plan D5: Find iPhone on the card of the iPhone media.
-        if (np.iphoneApp != null) {
-            ActionButton(stringResource(R.string.setting_iphone_find), fancy, icon = Icons.Default.PhoneIphone, onClick = onFindIphone)
-        }
     }
 }
 
@@ -1405,8 +1402,10 @@ private data class ShelfContent(
     val nowPlaying: NowPlaying?,
     val nowPlayingHint: Boolean,
     val listingsHint: Boolean,
+    val topBar: Boolean,
 ) {
     val kind: Int get() = when {
+        topBar -> 5
         attention != null -> 0
         nowPlaying != null -> 1
         nowPlayingHint -> 2

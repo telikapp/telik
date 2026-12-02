@@ -42,7 +42,6 @@ import io.github.henry753951.airplayremote.launcher.ui.InputEntry
 import io.github.henry753951.airplayremote.sleep.SleepTimer
 import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import io.github.henry753951.airplayremote.ui.TvHomeEntry
-import io.github.henry753951.airplayremote.ancs.IphoneMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -123,10 +122,9 @@ class LauncherActivity : ComponentActivity() {
                 onTelikEntry = ::openTelikEntry,
                 onAttention = ::fixAttention,
                 onToggleFavorite = ::toggleFavorite,
-                onNowPlaying = { state.nowPlaying?.takeIf { it.iphoneApp == null }?.let { openPackage(it.packageName) } },
-                onPlayPause = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.playPause() else nowPlaying.playPause() },
-                onNext = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.next() else nowPlaying.next() },
-                onFindIphone = { IphoneMedia.find() },
+                onNowPlaying = { state.nowPlaying?.let { openPackage(it.packageName) } },
+                onPlayPause = { nowPlaying.playPause() },
+                onNext = { nowPlaying.next() },
                 onAllowNowPlaying = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) },
                 onDismissNowPlaying = {
                     prefs().edit().putBoolean(NP_DISMISSED, true).apply()
@@ -169,9 +167,7 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch { repo.apps.collect { apps = it; rebuild() } }
         lifecycleScope.launch { store.favorites.collect { favorites = it; rebuild() } }
         lifecycleScope.launch {
-            // 019: the iPhone media shows when the TV plays nothing.
-            combine(nowPlaying.current, IphoneMedia.media) { tv, iphone -> NowPlaying.pick(tv, iphone) }
-                .collect { state = state.copy(nowPlaying = it) }
+            nowPlaying.current.collect { state = state.copy(nowPlaying = it) }
         }
         lifecycleScope.launch {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
