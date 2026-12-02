@@ -1,12 +1,10 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 
 /**
  * Glass panel: translucent fill, a bright rim and a soft top highlight.
