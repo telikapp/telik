@@ -283,9 +283,15 @@ class LauncherActivity : ComponentActivity() {
         if (::store.isInitialized) state = state.copy(isDefault = HomeRole.isDefault(this), glass = HomeRole.glass(this))
         refreshListingsHint()
         // US5: Watch Next can change while another app is open, so read it on each return.
+        readListings()
+    }
+
+    /** Reads Watch Next and the preview programs off the main thread. The rows change only when the lists change. */
+    private fun readListings() {
         lifecycleScope.launch {
-            val items = withContext(Dispatchers.IO) { ContinueWatching.read(applicationContext) }
-            val previews = withContext(Dispatchers.IO) { AppPreviews.read(applicationContext) }
+            val (items, previews) = withContext(Dispatchers.IO) {
+                ContinueWatching.read(applicationContext) to AppPreviews.read(applicationContext)
+            }
             if (items != watchNext || previews != previewItems) { watchNext = items; previewItems = previews; rebuild() }
         }
     }
@@ -306,8 +312,9 @@ class LauncherActivity : ComponentActivity() {
 
     private fun rebuild() {
         val tiles = TileLayout.arrange(apps, layout)
+        val installed = apps.mapTo(HashSet()) { it.packageName }
         val own = Favorites.present(
-            favorites, apps.mapTo(HashSet()) { it.packageName }, state.inputs.mapTo(HashSet()) { it.id },
+            favorites, installed, state.inputs.mapTo(HashSet()) { it.id },
             TvHomeEntry.entries.mapTo(HashSet()) { it.name },
         )
         val visible = tiles.mapTo(HashSet()) { it.packageName }
@@ -315,11 +322,11 @@ class LauncherActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         val lastLaunch = launches.associate { it.packageName to it.lastMillis }
         state = state.copy(
-            continueWatching = ContinueWatching.pick(watchNext, apps.mapTo(HashSet()) { it.packageName }),
+            continueWatching = ContinueWatching.pick(watchNext, installed),
             previews = AppPreviews.withWatchNext(
-                AppPreviews.pick(previewItems, apps.mapTo(HashSet()) { it.packageName }),
+                AppPreviews.pick(previewItems, installed),
                 // The shelf takes all items of its app. The common row limit applies only to the row.
-                ContinueWatching.pick(watchNext, apps.mapTo(HashSet()) { it.packageName }, limit = Int.MAX_VALUE),
+                ContinueWatching.pick(watchNext, installed, limit = Int.MAX_VALUE),
             ),
             recent = Recent.pick(launches, visible, shown.filter { it.startsWith(Favorites.APP) }.mapTo(HashSet()) { it.removePrefix(Favorites.APP) }),
             badges = apps.mapNotNull { a ->
@@ -378,11 +385,7 @@ class LauncherActivity : ComponentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) {
         refreshListingsHint()
-        lifecycleScope.launch {
-            watchNext = withContext(Dispatchers.IO) { ContinueWatching.read(applicationContext) }
-            previewItems = withContext(Dispatchers.IO) { AppPreviews.read(applicationContext) }
-            rebuild()
-        }
+        readListings()
     }
 
     /**
