@@ -64,7 +64,9 @@ Checked on 2026-12-02 on the TV of the check with the iPhone of the owner. The b
 - [x] T062 [US5] Add the list at the right side: OK removes a card (for an iPhone notification, also on the iPhone with
   the negative action), Back closes the list. `launcher/ui/NotificationList.kt`
 - [ ] T063 [US5] Check on the TV: the count, the list, the private mode, and a card removed on the iPhone. 2026-12-02:
-  the bell showed 5 on the dev build. The list is not checked yet.
+  the bell showed 7. OK opened the list: iPhone cards with icons first, then TV cards. OK on a TV card removed the
+  notification (3 to 2 in `dumpsys notification`). Back closed the list, the focus went back to the bell, and the count
+  went to 0. Still open: the private mode and a card removed on the iPhone.
 - [x] T026 [US2] Only a positive action (a call) makes the panel take the keys. iOS gives most notifications a "Clear"
   action: on 2026-12-02 a news panel took the remote for 30 s. A uid shows a panel once per run: iOS sends some
   notifications again as new after a reconnect. Unit test in `IphoneRulesTest.kt`.
