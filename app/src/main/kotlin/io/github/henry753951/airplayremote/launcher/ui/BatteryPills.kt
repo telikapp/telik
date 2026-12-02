@@ -31,7 +31,7 @@ private val Low = Color(0xFFFF453A)
  * low level is red. The entries that are too wide for the place drop whole from the end (FR-003).
  */
 @Composable
-internal fun BatteryPills(pills: List<BatteryRules.Pill>, fancy: Boolean) {
+internal fun BatteryPills(pills: List<BatteryRules.Pill>) {
     FitRow(gap = 18.dp) { pills.forEach { BatteryPill(it) } }
 }
 

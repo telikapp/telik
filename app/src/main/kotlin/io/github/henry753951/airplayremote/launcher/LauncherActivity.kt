@@ -2,7 +2,6 @@ package io.github.henry753951.airplayremote.launcher
 
 import io.github.henry753951.airplayremote.ancs.IphoneNotifications
 import io.github.henry753951.airplayremote.ancs.NotificationStore
-import kotlinx.coroutines.flow.combine
 import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
@@ -43,7 +42,6 @@ import io.github.henry753951.airplayremote.launcher.ui.InputEntry
 import io.github.henry753951.airplayremote.sleep.SleepTimer
 import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import io.github.henry753951.airplayremote.ui.TvHomeEntry
-import io.github.henry753951.airplayremote.ancs.IphoneMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -124,10 +122,9 @@ class LauncherActivity : ComponentActivity() {
                 onTelikEntry = ::openTelikEntry,
                 onAttention = ::fixAttention,
                 onToggleFavorite = ::toggleFavorite,
-                onNowPlaying = { state.nowPlaying?.takeIf { it.iphoneApp == null }?.let { openPackage(it.packageName) } },
-                onPlayPause = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.playPause() else nowPlaying.playPause() },
-                onNext = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.next() else nowPlaying.next() },
-                onFindIphone = { IphoneMedia.find() },
+                onNowPlaying = { state.nowPlaying?.let { openPackage(it.packageName) } },
+                onPlayPause = { nowPlaying.playPause() },
+                onNext = { nowPlaying.next() },
                 onAllowNowPlaying = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) },
                 onDismissNowPlaying = {
                     prefs().edit().putBoolean(NP_DISMISSED, true).apply()
@@ -170,9 +167,7 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch { repo.apps.collect { apps = it; rebuild() } }
         lifecycleScope.launch { store.favorites.collect { favorites = it; rebuild() } }
         lifecycleScope.launch {
-            // 019: the iPhone media shows when the TV plays nothing.
-            combine(nowPlaying.current, IphoneMedia.media) { tv, iphone -> NowPlaying.pick(tv, iphone) }
-                .collect { state = state.copy(nowPlaying = it) }
+            nowPlaying.current.collect { state = state.copy(nowPlaying = it) }
         }
         lifecycleScope.launch {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
@@ -284,9 +279,15 @@ class LauncherActivity : ComponentActivity() {
         if (::store.isInitialized) state = state.copy(isDefault = HomeRole.isDefault(this), glass = HomeRole.glass(this))
         refreshListingsHint()
         // US5: Watch Next can change while another app is open, so read it on each return.
+        readListings()
+    }
+
+    /** Reads Watch Next and the preview programs off the main thread. The rows change only when the lists change. */
+    private fun readListings() {
         lifecycleScope.launch {
-            val items = withContext(Dispatchers.IO) { ContinueWatching.read(applicationContext) }
-            val previews = withContext(Dispatchers.IO) { AppPreviews.read(applicationContext) }
+            val (items, previews) = withContext(Dispatchers.IO) {
+                ContinueWatching.read(applicationContext) to AppPreviews.read(applicationContext)
+            }
             if (items != watchNext || previews != previewItems) { watchNext = items; previewItems = previews; rebuild() }
         }
     }
@@ -307,8 +308,9 @@ class LauncherActivity : ComponentActivity() {
 
     private fun rebuild() {
         val tiles = TileLayout.arrange(apps, layout)
+        val installed = apps.mapTo(HashSet()) { it.packageName }
         val own = Favorites.present(
-            favorites, apps.mapTo(HashSet()) { it.packageName }, state.inputs.mapTo(HashSet()) { it.id },
+            favorites, installed, state.inputs.mapTo(HashSet()) { it.id },
             TvHomeEntry.entries.mapTo(HashSet()) { it.name },
         )
         val visible = tiles.mapTo(HashSet()) { it.packageName }
@@ -316,11 +318,11 @@ class LauncherActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         val lastLaunch = launches.associate { it.packageName to it.lastMillis }
         state = state.copy(
-            continueWatching = ContinueWatching.pick(watchNext, apps.mapTo(HashSet()) { it.packageName }),
+            continueWatching = ContinueWatching.pick(watchNext, installed),
             previews = AppPreviews.withWatchNext(
-                AppPreviews.pick(previewItems, apps.mapTo(HashSet()) { it.packageName }),
+                AppPreviews.pick(previewItems, installed),
                 // The shelf takes all items of its app. The common row limit applies only to the row.
-                ContinueWatching.pick(watchNext, apps.mapTo(HashSet()) { it.packageName }, limit = Int.MAX_VALUE),
+                ContinueWatching.pick(watchNext, installed, limit = Int.MAX_VALUE),
             ),
             recent = Recent.pick(launches, visible, shown.filter { it.startsWith(Favorites.APP) }.mapTo(HashSet()) { it.removePrefix(Favorites.APP) }),
             badges = apps.mapNotNull { a ->
@@ -379,11 +381,7 @@ class LauncherActivity : ComponentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) {
         refreshListingsHint()
-        lifecycleScope.launch {
-            watchNext = withContext(Dispatchers.IO) { ContinueWatching.read(applicationContext) }
-            previewItems = withContext(Dispatchers.IO) { AppPreviews.read(applicationContext) }
-            rebuild()
-        }
+        readListings()
     }
 
     /**

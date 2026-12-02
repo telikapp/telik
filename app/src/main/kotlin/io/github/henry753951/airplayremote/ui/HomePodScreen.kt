@@ -66,8 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.audiooutput.HomePodOutputService
 import io.github.henry753951.airplayremote.audiooutput.SpeakerDiscovery
@@ -94,14 +93,7 @@ internal fun HomePodScreen(onLocalNetwork: () -> Unit) {
     var selectedName by rememberSaveable { mutableStateOf("") }
     var localNetwork by remember { mutableStateOf(context.hasLocalNetwork()) }
     // the grant happens in another screen; pick it up when this one comes back
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) localNetwork = context.hasLocalNetwork()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localNetwork = context.hasLocalNetwork() }
 
     // The permission flow keeps its own copy of the speaker it was started for, so picking another
     // speaker while Android's dialogs are up cannot change where the audio goes.

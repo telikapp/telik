@@ -28,8 +28,6 @@ Homebridge, server or iPhone app.
   install on the iPhone. Calls can be answered with OK and declined with Back.
 - The battery of the iPhone and of AirPods near the TV in the Home screen top bar. A low charge shows in red.
   Off by default.
-- The iPhone track on the Home screen when the TV plays nothing, with play, pause and next. Find iPhone plays
-  the last track of the iPhone at full volume.
 - A TV tile in Apple Home with power, volume and app inputs.
 - Experimental TV audio output to a HomePod.
 - A Headphones button on the home screen connects and disconnects AirPods. An optional setting connects them when the TV turns on. Needs network debugging on the TV.

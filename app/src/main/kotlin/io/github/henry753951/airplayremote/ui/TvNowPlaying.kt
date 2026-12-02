@@ -26,7 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -120,14 +120,13 @@ internal fun TvNowPlaying(
             .fillMaxSize()
             .background(TvBg)
             // a soft glow of the artwork's colour behind the cover, fading out towards the words
-            .drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(backdropTint.copy(alpha = 0.55f), backdropTint.copy(alpha = 0.12f), Color.Transparent),
-                        center = Offset((112.dp + COVER / 2).toPx(), size.height / 2),
-                        radius = size.width * 0.75f
-                    )
+            .drawWithCache {
+                val glow = Brush.radialGradient(
+                    listOf(backdropTint.copy(alpha = 0.55f), backdropTint.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset((112.dp + COVER / 2).toPx(), size.height / 2),
+                    radius = size.width * 0.75f
                 )
+                onDrawBehind { drawRect(glow) }
             }
     ) {
         Row(
@@ -190,7 +189,7 @@ internal fun TvNowPlaying(
                 }
                 Spacer(Modifier.height(36.dp))
                 if (durationMs > 0) {
-                    TvProgress(positionMs.coerceIn(0L, durationMs), durationMs)
+                    TvProgress({ positionMs.coerceIn(0L, durationMs) }, durationMs)
                     Spacer(Modifier.height(32.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,7 +221,9 @@ internal fun TvNowPlaying(
 }
 
 @Composable
-private fun TvProgress(positionMs: Long, durationMs: Long) {
+private fun TvProgress(position: () -> Long, durationMs: Long) {
+    // read here, so the position ticks recompose only this bar
+    val positionMs = position()
     val fraction = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x33FFFFFF))) {
@@ -230,9 +231,9 @@ private fun TvProgress(positionMs: Long, durationMs: Long) {
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text(formatClock(positionMs), color = TvMuted, fontSize = 15.sp)
+            Text(formatVideoTime(positionMs), color = TvMuted, fontSize = 15.sp)
             Spacer(Modifier.weight(1f))
-            Text("-" + formatClock(durationMs - positionMs), color = TvMuted, fontSize = 15.sp)
+            Text("-" + formatVideoTime(durationMs - positionMs), color = TvMuted, fontSize = 15.sp)
         }
     }
 }
@@ -268,14 +269,6 @@ private fun TvRoundButton(
     ) {
         Icon(icon, description, Modifier.size(size * 0.46f), tint = fg.copy(alpha = if (enabled) 1f else 0.4f))
     }
-}
-
-private fun formatClock(ms: Long): String {
-    val total = (ms.coerceAtLeast(0L) / 1000).toInt()
-    val h = total / 3600
-    val m = total % 3600 / 60
-    val s = total % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
 // one pixel is enough to tint the backdrop; computed once per artwork, never per frame

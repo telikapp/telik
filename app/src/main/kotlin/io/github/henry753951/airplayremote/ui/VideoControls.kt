@@ -79,7 +79,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -87,9 +86,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -100,40 +97,20 @@ import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.ui.gestures.VideoContentScale
 import io.github.henry753951.airplayremote.ui.viewmodel.MainViewModel
 import kotlin.math.abs
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
-// white content, strong white ripple; long-press detected via interactions
+// white content, strong white ripple; the click fires on the press release
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
     containerColor: Color = Color.Transparent,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val viewConfiguration = LocalViewConfiguration.current
-    val hapticFeedback = LocalHapticFeedback.current
 
     LaunchedEffect(interactionSource) {
-        var longPressed = false
-        interactionSource.interactions.collectLatest { interaction ->
-            when (interaction) {
-                is PressInteraction.Press -> {
-                    longPressed = false
-                    delay(viewConfiguration.longPressTimeoutMillis)
-                    onLongClick?.let {
-                        longPressed = true
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        it.invoke()
-                    }
-                }
-                is PressInteraction.Release -> if (!longPressed) onClick()
-                else -> Unit
-            }
-        }
+        interactionSource.interactions.collect { if (it is PressInteraction.Release) onClick() }
     }
 
     CompositionLocalProvider(

@@ -2,15 +2,10 @@
 <resources>
     <string name="tv_settings">Настройки</string>
     <string name="tv_home_title">Телик</string>
-    <string name="tv_home_hint">Откройте «Повтор экрана» на iPhone, iPad или Mac и выберите «%1$s».</string>
     <string name="tv_home_cast">Повтор экрана</string>
-    <string name="tv_home_cast_sub">С iPhone, iPad или Mac</string>
     <string name="tv_home_remote">Пульт Apple TV</string>
-    <string name="tv_home_remote_sub">Управление с iPhone</string>
-    <string name="tv_home_remote_off">Выключен</string>
     <string name="tv_home_homekit">Приложение «Дом»</string>
     <string name="tv_home_homekit_sub">Добавить телевизор в «Дом»</string>
-    <string name="tv_home_settings_sub">Изображение, звук, пульт и питание</string>
     <string name="tv_attn_airplay_error">Не удалось запустить AirPlay</string>
     <string name="tv_attn_airplay_error_body">Проверьте подключение телевизора к сети и повторите.</string>
     <string name="tv_attn_airplay_off">AirPlay выключен</string>
@@ -141,7 +136,6 @@
     <string name="error_label">Ошибка</string>
     <string name="stopped_label">Остановлено</string>
     <string name="btn_start">Запустить</string>
-    <string name="btn_stop">Остановить</string>
     <string name="btn_allow">Разрешить</string>
     <string name="btn_open_settings">Открыть настройки</string>
     <string name="local_network_label">Нужен доступ к устройствам поблизости</string>
@@ -160,7 +154,6 @@
     <string name="volume_client">Громкость источника</string>
     <string name="volume_value">%1$d%%</string>
     <string name="cd_download">Скачать видео</string>
-    <string name="cd_cancel_download">Отменить загрузку</string>
 
     <!-- Video download -->
     <string name="download_saved">Сохранено: %1$s</string>
@@ -185,7 +178,6 @@
     <string name="scale_hundred_percent">100%</string>
 
     <!-- Dialogs -->
-    <string name="btn_ok">ОК</string>
 
     <!-- Logs screen -->
     <string name="btn_export">Экспорт</string>
@@ -242,7 +234,6 @@
     <string name="chip_usb_only">Только USB</string>
     <string name="setting_resolution">Разрешение</string>
     <string name="setting_resolution_desc">Разрешение видео, объявляемое источникам</string>
-    <string name="setting_resolution_placeholder">[Ш]x[В]</string>
     <string name="setting_resolution_width">Ширина</string>
     <string name="setting_resolution_height">Высота</string>
     <string name="setting_max_fps">Максимум FPS</string>
@@ -339,7 +330,6 @@
     <string name="home_entry_telik">Настройки Телика</string>
     <string name="home_entry_settings">Настройки</string>
     <string name="home_entry_search">Поиск</string>
-    <string name="home_entry_input">Вход</string>
     <string name="home_notifications">Уведомления</string>
     <string name="home_notifications_hint">OK: убрать · Назад: закрыть</string>
     <string name="home_notifications_empty">Уведомлений нет</string>
@@ -359,7 +349,6 @@
     <string name="home_edit_show">Показать</string>
     <string name="home_edit_info">О приложении</string>
     <string name="home_edit_done">Готово</string>
-    <string name="home_fav_title">Избранное</string>
     <string name="home_apps_title">Приложения</string>
     <string name="home_recent_title">Недавние</string>
     <string name="home_cw_title">Продолжить просмотр</string>
@@ -422,12 +411,6 @@
     <string name="battery_case">кейс %1$d</string>
     <string name="battery_percent">%1$d%%</string>
     <string name="battery_charging">Заряжается</string>
-    <string name="home_np_iphone">iPhone · %1$s</string>
-    <string name="setting_iphone_find">Найти iPhone</string>
-    <string name="setting_iphone_find_desc">iPhone включит последний трек на полной громкости. Нужно приложение музыки или подкастов с последним треком. Это не звук «Локатора».</string>
-    <string name="setting_iphone_find_offline">Не подключён</string>
-    <string name="setting_iphone_find_sent">Играет</string>
-    <string name="setting_iphone_find_go">Включить громко</string>
     <string name="iphone_channel">Уведомления iPhone</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Назад: %1$s</string>
