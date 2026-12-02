@@ -648,14 +648,9 @@ private fun TileRow(
     val mod = Modifier.fillMaxWidth()
         .onPlaced { tops[index] = it.positionInParent().y.toInt() }
         .onFocusChanged { if (it.hasFocus) onFocus(index) }
-    val arrangement = Arrangement.spacedBy(Gap)
-    if (scrollable) {
-        Row(
-            mod.horizontalScroll(rememberScrollState()).padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp),
-            horizontalArrangement = arrangement,
-        ) { content() }
-    } else {
-        Row(mod.padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp), horizontalArrangement = arrangement) { content() }
+        .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+    Row(mod.padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        content()
     }
 }
 
@@ -1542,27 +1537,22 @@ private fun FocusTile(
                             ),
                         )
                     }
-                    if (selected) {
-                        drawRoundRect(
-                            Color(0xFF5AC8FA),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                        )
-                    }
+                    if (selected) focusFrame(SelectedFrame)
                 } else if (t > 0f) {
                     // Plain look (effects off or slow frames): the white frame.
-                    drawRoundRect(
-                        Color.White.copy(alpha = t),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                    )
+                    focusFrame(Color.White.copy(alpha = t))
                 } else if (selected) {
-                    drawRoundRect(
-                        Color(0xFF5AC8FA),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
-                    )
+                    focusFrame(SelectedFrame)
                 }
             },
     ) { content() }
 }
+
+/** The frame of the tile in move mode. */
+private val SelectedFrame = Color(0xFF5AC8FA)
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.focusFrame(color: Color) = drawRoundRect(
+    color,
+    cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
+    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
+)
