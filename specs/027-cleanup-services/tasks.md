@@ -16,8 +16,7 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 2: Duplicates
 
-- [x] T010 `close()` calls `dropClient()` (plan D3). `ancs/IphoneLink.kt`
-- [x] T011 One `subscribe()` operation for ANCS and AMS (plan D3). `ancs/IphoneLink.kt`, `ancs/IphoneMedia.kt`
+- T010, T011: dropped (plan D5). The lead removes spec 019 and edits `ancs/IphoneLink.kt` in another branch.
 - [x] T012 One address filter `usable()` (plan D3). `platform/LocalNetworkAddress.kt`
 
 ## Phase 3: Waste and comments
@@ -27,6 +26,5 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 4: Checks
 
-- [x] T030 Unit tests, release build and lint pass (`build.sh verify`).
-- [ ] T040 Check on the TV: the AirPlay notification shows. The iPhone link connects and gets notifications and
-  media. The iPhone remote pairing opens Telik. Shortcuts and MCP answer.
+- [ ] T030 Unit tests, release build and lint pass (`build.sh verify`).
+- [ ] T040 Check on the TV: the AirPlay notification shows. The iPhone link connects and gets notifications. The iPhone remote pairing opens Telik. Shortcuts and MCP answer.

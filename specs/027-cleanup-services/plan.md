@@ -31,8 +31,6 @@ AMS protocols stay: they document the protocol.
 
 ### D3. Duplicates
 
-- `IphoneLink.close()` repeats the reset in `dropClient()`. It calls `dropClient()` now.
-- `IphoneLink` and `IphoneMedia` have the same subscribe operation. It is one function in `IphoneLink`.
 - `LocalNetworkAddress` has the same address filter two times. It is one function.
 
 ### D4. Waste
@@ -44,3 +42,5 @@ AMS protocols stay: they document the protocol.
 - The polling loop of `MainActivity` calls `MainViewModel.updateFromService()`. A change to flows is a large rewrite
   of the view model, which is outside this area.
 - The ANCS and AMS constant tables (D1).
+- `ancs/IphoneLink.kt`, `ancs/IphoneMedia.kt` and `ancs/Ams.kt`. The owner removes spec 019 (iPhone media). The lead
+  deletes this code in another branch, so this branch does not edit these files.
