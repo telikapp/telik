@@ -299,7 +299,6 @@ internal fun HomeScreen(
             }
         }
     }
-    val pillFocus: () -> Unit = remember { { info.value = null; focusStamp.intValue++ } }
     // 006 US9: the weather of the clock and the forecast. Read only in Clock and FocusTitle.
     val weather = remember { mutableStateOf<io.github.henry753951.airplayremote.weather.WeatherReport?>(null) }
     val weatherCtx = LocalContext.current.applicationContext
@@ -361,7 +360,7 @@ internal fun HomeScreen(
                         RoundControl(Icons.Default.Search, searchLabel, fancy, labelFocus(searchLabel), onClick = onSearch)
                         RoundControl(Icons.Default.Tune, settingsLabel, fancy, labelFocus(settingsLabel), onClick = onSettings)
                         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                            BatteryPills(state.batteries, fancy)
+                            BatteryPills(state.batteries)
                         }
                         // 017 US5, spec 023 FR-002: the bell always shows. The unread count is a red badge.
                         val bellLabel = stringResource(R.string.home_notifications)
@@ -542,7 +541,7 @@ internal fun HomeScreen(
             )
         }
         state.editingFavorite?.let { key ->
-            ModalMenu(favoriteTitle(key, state), fancy) { first ->
+            ModalMenu(favoriteTitle(key, state)) { first ->
                 if (!state.favoritesSuggested) {
                     MenuButton(stringResource(R.string.home_edit_left), fancy, first) { onMoveFavorite(key, -1) }
                     MenuButton(stringResource(R.string.home_edit_right), fancy) { onMoveFavorite(key, 1) }
@@ -559,7 +558,7 @@ internal fun HomeScreen(
             val app = state.editTiles.firstOrNull { it.packageName == pkg }
             val favKey = Favorites.APP + pkg
             val ownApp = pkg == LocalContext.current.packageName
-            ModalMenu(app?.label ?: pkg, fancy) { first ->
+            ModalMenu(app?.label ?: pkg) { first ->
                 MenuButton(stringResource(R.string.home_menu_open), fancy, first) { onAppMenu(null); app?.let(onLaunch) }
                 state.menuShortcuts.forEach { (id, label) ->
                     MenuButton(label, fancy) { onAppMenu(null); onShortcut(pkg, id) }
@@ -861,7 +860,7 @@ private fun Clock(weather: State<io.github.henry753951.airplayremote.weather.Wea
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // 006 US9: the weather is focusable; its focus shows the forecast in the title area.
         weather.value?.let { report ->
-            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}, null) { color ->
+            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}) { color ->
                 Row(Modifier.padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
@@ -934,7 +933,7 @@ private fun NotificationList(
                     }
                     Control(
                         fancy, if (i == 0) Modifier.fillMaxWidth().focusRequester(first) else Modifier.fillMaxWidth(),
-                        RoundedCornerShape(18.dp), {}, { onDismiss(n) }, null, platter = Color.White.copy(alpha = 0.08f),
+                        RoundedCornerShape(18.dp), {}, { onDismiss(n) }, platter = Color.White.copy(alpha = 0.08f),
                     ) { color ->
                         Row(
                             Modifier.fillMaxWidth().padding(14.dp),
@@ -984,7 +983,7 @@ private fun MenuButton(label: String, fancy: Boolean, modifier: Modifier = Modif
 
 /** Centered glass menu over a dim screen, with the title of the app. Back closes it (in the activity). */
 @Composable
-private fun ModalMenu(title: String, fancy: Boolean, content: @Composable (Modifier) -> Unit) {
+private fun ModalMenu(title: String, content: @Composable (Modifier) -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
@@ -1373,7 +1372,7 @@ private fun ActionButton(
     label: String, fancy: Boolean, modifier: Modifier = Modifier, wide: Boolean = false,
     icon: ImageVector? = null, onClick: () -> Unit,
 ) {
-    Control(fancy, modifier, CircleShape, {}, onClick, null) { color ->
+    Control(fancy, modifier, CircleShape, {}, onClick) { color ->
         Row(
             (if (wide) Modifier.fillMaxWidth() else Modifier).padding(horizontal = 22.dp).height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1388,7 +1387,7 @@ private fun ActionButton(
 /** Spec 021 D3: a round button with one icon, as the transport controls of the tvOS player. */
 @Composable
 private fun IconControl(icon: ImageVector, label: String, fancy: Boolean, onClick: () -> Unit) {
-    Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick, null) { color ->
+    Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick) { color ->
         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(28.dp), tint = color) }
     }
 }
@@ -1403,7 +1402,7 @@ private fun RoundControl(
     badge: String? = null, badgeColor: Color = Color(0xFFFF453A), onClick: () -> Unit,
 ) {
     Box(Modifier.size(48.dp)) {
-        Control(fancy, Modifier.size(48.dp), CircleShape, onFocused, onClick, null) { color ->
+        Control(fancy, Modifier.size(48.dp), CircleShape, onFocused, onClick) { color ->
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(22.dp), tint = color) }
         }
         if (badge != null) {
@@ -1443,7 +1442,6 @@ private fun Control(
     shape: Shape,
     onFocused: () -> Unit,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
     platter: Color = Color.White.copy(alpha = 0.14f),
     content: @Composable (Color) -> Unit,
 ) {
@@ -1452,7 +1450,7 @@ private fun Control(
     val bg by androidx.compose.animation.animateColorAsState(if (focused) Color.White else platter, tween(time), label = "platter")
     val fg by androidx.compose.animation.animateColorAsState(if (focused) ControlInk else Color.White, tween(time), label = "ink")
     FocusTile(
-        fancy, modifier.onFocusChanged { focused = it.isFocused }, false, onFocused, onClick, onLongClick,
+        fancy, modifier.onFocusChanged { focused = it.isFocused }, false, onFocused, onClick, null,
         grow = 1.1f, shadow = false, plain = true, clipShape = shape,
     ) {
         Box(Modifier.background(bg, shape)) { content(fg) }
