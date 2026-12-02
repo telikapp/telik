@@ -163,5 +163,17 @@ class BatteryRulesTest {
         assertEquals(BatteryRules.Family.PRO, BatteryRules.family("AirPods Pro 3"))
         assertEquals(BatteryRules.Family.AIRPODS, BatteryRules.family("airpods 4"))
         assertEquals(null, BatteryRules.family("Sony WH-1000XM5"))
+
+    @Test fun compactBuds() {
+        fun buds(vararg l: BatteryRules.Level) = BatteryRules.Pill(Device.BUDS, "AirPods", l.toList())
+        val l = BatteryRules.Level(Part.LEFT, 100, false)
+        val r = BatteryRules.Level(Part.RIGHT, 90, true)
+        val c = BatteryRules.Level(Part.CASE, 30, false)
+        assertEquals(listOf(BatteryRules.Level(Part.LEVEL, 90, true)), BatteryRules.compact(buds(l, r, c)))
+        val low = BatteryRules.Level(Part.RIGHT, 40, false)
+        assertEquals(listOf(l, low), BatteryRules.compact(buds(l, low, c)))
+        assertEquals(listOf(c), BatteryRules.compact(buds(c)))
+        val phone = BatteryRules.Pill(Device.IPHONE, "iPhone", listOf(BatteryRules.Level(Part.LEVEL, 61, false)))
+        assertEquals(phone.levels, BatteryRules.compact(phone))
     }
 }
