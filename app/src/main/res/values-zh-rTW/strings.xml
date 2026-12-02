@@ -34,13 +34,8 @@
     <string name="tv_power_standby">待機接收</string>
     <string name="tv_power_saving">省電</string>
     <string name="tv_home_title">投放到這台電視</string>
-    <string name="tv_home_hint">在 iPhone、iPad 或 Mac 上開啟「螢幕鏡像輸出」，然後選擇「%1$s」。</string>
     <string name="tv_home_cast">投放畫面</string>
-    <string name="tv_home_cast_sub">從 iPhone、iPad 或 Mac 投放</string>
     <string name="tv_home_remote">Apple TV 遙控器</string>
-    <string name="tv_home_remote_sub">使用 iPhone 操作這台電視</string>
-    <string name="tv_home_remote_off">已關閉</string>
-    <string name="tv_home_settings_sub">影像、音訊、遙控器與電源</string>
     <string name="tv_attn_permission">需要存取附近裝置的權限</string>
     <string name="tv_attn_airplay_error">AirPlay 無法啟動</string>
     <string name="tv_attn_airplay_error_body">請確認電視已連上網路，然後再試一次。</string>
@@ -129,7 +124,6 @@
     <string name="error_label">發生錯誤</string>
     <string name="stopped_label">已停止</string>
     <string name="btn_start">啟動接收</string>
-    <string name="btn_stop">停止接收</string>
     <string name="btn_allow">允許存取</string>
     <string name="btn_open_settings">開啟設定</string>
     <string name="local_network_label">需要附近裝置存取權限</string>
@@ -146,7 +140,6 @@
     <string name="volume_client">傳送裝置音量</string>
     <string name="volume_value">%1$d%%</string>
     <string name="cd_download">下載影片</string>
-    <string name="cd_cancel_download">取消下載</string>
     <string name="download_saved">已儲存至 %1$s</string>
     <string name="download_failed">下載失敗</string>
     <string name="gesture_seek_seconds">%1$d 秒</string>
@@ -163,7 +156,6 @@
     <string name="scale_stretch">拉伸填滿</string>
     <string name="scale_crop">裁切填滿</string>
     <string name="scale_hundred_percent">100%</string>
-    <string name="btn_ok">確定</string>
     <string name="btn_export">匯出</string>
     <string name="btn_clear">清除</string>
     <string name="export_logs_chooser_title">匯出診斷紀錄</string>
@@ -210,7 +202,6 @@
     <string name="chip_usb_only">僅 USB</string>
     <string name="setting_resolution">解析度</string>
     <string name="setting_resolution_desc">向傳送裝置宣告的影片解析度</string>
-    <string name="setting_resolution_placeholder">[寬]x[高]</string>
     <string name="setting_resolution_width">寬度</string>
     <string name="setting_resolution_height">高度</string>
     <string name="setting_max_fps">最高影格率</string>
