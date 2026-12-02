@@ -34,6 +34,7 @@ import io.github.henry753951.airplayremote.launcher.Recent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -115,6 +116,7 @@ import io.github.henry753951.airplayremote.launcher.Favorites
 import io.github.henry753951.airplayremote.launcher.NowPlaying
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.henry753951.airplayremote.launcher.TelikStatus
+import io.github.henry753951.airplayremote.launcher.TopBar
 import io.github.henry753951.airplayremote.audiooutput.SpeakerOutputState
 import io.github.henry753951.airplayremote.headphones.HeadphonesStatus
 import io.github.henry753951.airplayremote.runtime.AirPlayService.ServerState
@@ -329,12 +331,29 @@ internal fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                       // The pills scroll. The clock keeps its place.
+                      // 016: the Telik pill loses its label before the pills scroll.
+                      var telikIconOnly by remember { mutableStateOf(false) }
+                      var telikFull by remember { mutableIntStateOf(0) }
+                      var telikNow by remember { mutableIntStateOf(0) }
+                      var pillsViewport by remember { mutableIntStateOf(0) }
+                      var pillsContent by remember { mutableIntStateOf(0) }
+                      fun fitPills() {
+                          telikIconOnly = TopBar.telikIconOnly(pillsViewport, pillsContent, telikIconOnly, telikFull - telikNow)
+                      }
                       Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        Modifier.weight(1f)
+                            .onSizeChanged { pillsViewport = it.width; fitPills() }
+                            .horizontalScroll(rememberScrollState())
+                            .onSizeChanged { pillsContent = it.width; fitPills() },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                       ) {
-                        Pill(Icons.Default.Settings, stringResource(R.string.home_entry_telik), fancy, pillFocus, onClick = onTelik)
+                        Box(Modifier.onSizeChanged { if (!telikIconOnly) telikFull = it.width; telikNow = it.width; fitPills() }) {
+                            Pill(
+                                Icons.Default.Settings, stringResource(R.string.home_entry_telik), fancy, pillFocus,
+                                iconOnly = telikIconOnly, onClick = onTelik,
+                            )
+                        }
                         state.inputs.forEach { i ->
                             Pill(Icons.AutoMirrored.Filled.Input, i.label, fancy, pillFocus, { onToggleFavorite(Favorites.INPUT + i.id) }) {
                                 onInput(i.id)
