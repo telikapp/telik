@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Code done. Unit tests, release build and lint pass (`build.sh verify`). The TV checks in tasks.md are open.
+**Status**: Withdrawn on 2026-12-02 by the owner. Spec 028 removes the code.
 
 **Input**: The lead on 2026-12-02: read the Apple Media Service (AMS) over the Bluetooth LE link of spec 017. Show what
 plays on the iPhone on the Home screen, with play, pause and next. Add a "Find iPhone" button.
