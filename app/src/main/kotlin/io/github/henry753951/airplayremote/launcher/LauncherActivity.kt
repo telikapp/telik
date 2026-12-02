@@ -1,5 +1,8 @@
 package io.github.henry753951.airplayremote.launcher
 
+import io.github.henry753951.airplayremote.ancs.IphoneNotifications
+import io.github.henry753951.airplayremote.ancs.NotificationStore
+import kotlinx.coroutines.flow.combine
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -84,7 +87,10 @@ class LauncherActivity : ComponentActivity() {
         // Home is the root: Back only closes edit mode or the menu.
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (state.editing != null || state.menuOpen || state.editingFavorite != null || state.appMenu != null) {
+                if (state.notificationsOpen) {
+                    NotificationStore.markRead(System.currentTimeMillis())
+                    state = state.copy(notificationsOpen = false)
+                } else if (state.editing != null || state.menuOpen || state.editingFavorite != null || state.appMenu != null) {
                     state = state.copy(editing = null, menuOpen = false, editingFavorite = null, appMenu = null)
                 }
             }
@@ -148,6 +154,14 @@ class LauncherActivity : ComponentActivity() {
                 onInfo = { pkg ->
                     open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)))
                 },
+                onNotifications = { open ->
+                    NotificationStore.markRead(System.currentTimeMillis())
+                    state = state.copy(notificationsOpen = open)
+                },
+                onDismissNotification = { n ->
+                    val uid = n.iphoneUid
+                    if (uid != null) IphoneNotifications.dismiss(uid) else NowPlayingListener.dismiss(n.key)
+                },
             )
         }
 
@@ -157,6 +171,11 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch { nowPlaying.current.collect { state = state.copy(nowPlaying = it) } }
         lifecycleScope.launch {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
+        }
+        lifecycleScope.launch {
+            combine(NotificationStore.iphone, NotificationStore.tv, NotificationStore.seen) { i, t, seen ->
+                NotificationStore.merge(i, t).let { it to NotificationStore.unread(it, seen) }
+            }.collect { (list, unread) -> state = state.copy(notifications = list, unread = unread) }
         }
         lifecycleScope.launch { SleepTimerHost.get(this@LauncherActivity).end.collect { state = state.copy(sleepEnd = it) } }
         lifecycleScope.launch { store.launches.collect { launches = it; rebuild() } }

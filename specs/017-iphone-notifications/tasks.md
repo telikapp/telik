@@ -58,11 +58,15 @@ Checked on 2026-12-02 on the TV of the check with the iPhone of the owner. The b
   The feature is off by default. `Prefs.kt`, the settings screen
 - [x] T041 [US4] Add the names of common apps for the panel. Unit tests in `IphoneRulesTest.kt`.
 - [ ] T042 [US4] Check on the TV: the private mode hides the text. An app that is off in the list shows no panel.
-- [ ] T060 [US5] Keep the iPhone notifications of this session in memory, with their time and a read flag. Read the
+- [x] T060 [US5] Keep the iPhone notifications of this session in memory, with their time and a read flag. Read the
   TV notifications through the notification listener of Telik. `ancs/NotificationStore.kt`, `launcher/NowPlaying.kt`
-- [ ] T061 [US5] Add the bell to the top bar with the number of unread notifications. `launcher/ui/HomeScreen.kt`
-- [ ] T062 [US5] Add the list at the right side: OK removes a card (for an iPhone notification, also on the iPhone with
+- [x] T061 [US5] Add the bell to the top bar with the number of unread notifications. `launcher/ui/HomeScreen.kt`
+- [x] T062 [US5] Add the list at the right side: OK removes a card (for an iPhone notification, also on the iPhone with
   the negative action), Back closes the list. `launcher/ui/NotificationList.kt`
-- [ ] T063 [US5] Check on the TV: the count, the list, the private mode, and a card removed on the iPhone.
+- [ ] T063 [US5] Check on the TV: the count, the list, the private mode, and a card removed on the iPhone. 2026-12-02:
+  the bell showed 5 on the dev build. The list is not checked yet.
+- [x] T026 [US2] Only a positive action (a call) makes the panel take the keys. iOS gives most notifications a "Clear"
+  action: on 2026-12-02 a news panel took the remote for 30 s. A uid shows a panel once per run: iOS sends some
+  notifications again as new after a reconnect. Unit test in `IphoneRulesTest.kt`.
 - [x] T050 Add the strings in three languages, the changelog (English and Russian) and the README lines.
 - [x] T051 Unit tests, release build and lint pass on the Mac. 2026-12-02, `verify-017.log`, exit 0.

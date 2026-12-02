@@ -341,6 +341,9 @@
     <string name="home_entry_search">Поиск</string>
     <string name="home_entry_input">Вход</string>
     <string name="home_entry_home">Домашний экран</string>
+    <string name="home_notifications">Уведомления</string>
+    <string name="home_notifications_hint">OK: убрать · Назад: закрыть</string>
+    <string name="home_notifications_empty">Уведомлений нет</string>
     <string name="home_make_default">Сделать Телик домашним экраном</string>
     <string name="home_restore_old">Вернуть прежний домашний экран</string>
     <string name="home_restored">Домашний экран Телика выключен. Чтобы включить его снова, откройте «Телик» из списка приложений.</string>

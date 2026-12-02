@@ -11,14 +11,60 @@ import android.os.Handler
 import android.os.Looper
 import android.app.NotificationManager
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.app.Notification
+import io.github.henry753951.airplayremote.ancs.NotificationStore
+import io.github.henry753951.airplayremote.ancs.StoredNotification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Only a key for MediaSessionManager.getActiveSessions: the system gives the sessions of all
- * apps to an enabled notification listener. Telik reads no notifications (005 FR-012).
+ * A key for MediaSessionManager.getActiveSessions: the system gives the sessions of all apps to an enabled
+ * notification listener. 017 US5: it also gives the notifications of the TV to the list on the Home screen. Their text
+ * stays in memory: no file and no log.
  */
-class NowPlayingListener : NotificationListenerService()
+class NowPlayingListener : NotificationListenerService() {
+    override fun onListenerConnected() {
+        instance = this
+        publish()
+    }
+
+    override fun onListenerDisconnected() {
+        instance = null
+        NotificationStore.setTv(emptyList())
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = publish()
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = publish()
+
+    private fun publish() {
+        val pm = packageManager
+        val list = runCatching { activeNotifications }.getOrNull().orEmpty().filter {
+            // The iPhone cards come from the store. Ongoing and summary notifications are not messages.
+            it.packageName != packageName && it.isClearable && !it.isOngoing &&
+                it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
+        }.mapNotNull { sbn ->
+            val e = sbn.notification.extras
+            val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            if (title.isBlank() && text.isBlank()) return@mapNotNull null
+            val app = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString() }
+                .getOrDefault(sbn.packageName)
+            StoredNotification(sbn.key, null, sbn.packageName, app, title, text, sbn.postTime)
+        }
+        NotificationStore.setTv(list)
+    }
+
+    companion object {
+        @Volatile private var instance: NowPlayingListener? = null
+
+        /** US5: OK on a card of the TV removes the notification. */
+        fun dismiss(key: String) {
+            runCatching { instance?.cancelNotification(key) }
+        }
+    }
+}
 
 /** What the now playing card shows. The title never goes to the log (005 FR-012). */
 data class NowPlaying(
