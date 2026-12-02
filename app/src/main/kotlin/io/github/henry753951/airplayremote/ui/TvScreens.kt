@@ -6,7 +6,7 @@ import android.content.Intent
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -266,29 +266,28 @@ private fun remoteStatus(viewModel: MainViewModel): Int {
 
 internal enum class TvHomeEntry { CAST, REMOTE, HEADPHONES, HOMEKIT, SPEAKERS }
 
-private fun Modifier.telikBackdrop(): Modifier = drawBehind {
-    drawRect(Color(0xFF07070C))
-    drawRect(
-        androidx.compose.ui.graphics.Brush.radialGradient(
+private fun Modifier.telikBackdrop(): Modifier = drawWithCache {
+    val glows = listOf(
+        Brush.radialGradient(
             listOf(Color(0x664A3AFF), Color.Transparent),
             center = Offset(size.width * 0.12f, size.height * 0.05f),
             radius = size.width * 0.55f,
         ),
-    )
-    drawRect(
-        androidx.compose.ui.graphics.Brush.radialGradient(
+        Brush.radialGradient(
             listOf(Color(0x55FF5E8A), Color.Transparent),
             center = Offset(size.width * 0.95f, size.height * 0.2f),
             radius = size.width * 0.5f,
         ),
-    )
-    drawRect(
-        androidx.compose.ui.graphics.Brush.radialGradient(
+        Brush.radialGradient(
             listOf(Color(0x44FFAA4D), Color.Transparent),
             center = Offset(size.width * 0.7f, size.height * 1.05f),
             radius = size.width * 0.55f,
         ),
     )
+    onDrawBehind {
+        drawRect(Color(0xFF07070C))
+        glows.forEach { drawRect(it) }
+    }
 }
 
 internal fun TvHomeEntry.accent(): List<Color> = when (this) {
