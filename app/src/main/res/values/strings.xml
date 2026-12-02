@@ -330,7 +330,6 @@
     <string name="home_entry_telik">Telik settings</string>
     <string name="home_entry_settings">Settings</string>
     <string name="home_entry_search">Search</string>
-    <string name="home_entry_input">Input</string>
     <string name="home_notifications">Notifications</string>
     <string name="home_notifications_hint">OK: remove · Back: close</string>
     <string name="home_notifications_empty">No notifications</string>
@@ -350,7 +349,6 @@
     <string name="home_edit_show">Show</string>
     <string name="home_edit_info">App info</string>
     <string name="home_edit_done">Done</string>
-    <string name="home_fav_title">Favorites</string>
     <string name="home_apps_title">Apps</string>
     <string name="home_recent_title">Recent</string>
     <string name="home_cw_title">Continue watching</string>
@@ -413,12 +411,6 @@
     <string name="battery_case">case %1$d</string>
     <string name="battery_percent">%1$d%%</string>
     <string name="battery_charging">Charging</string>
-    <string name="home_np_iphone">iPhone · %1$s</string>
-    <string name="setting_iphone_find">Find iPhone</string>
-    <string name="setting_iphone_find_desc">The iPhone plays its last track at full volume. This needs a music or podcast app with a last track. It is not the Find My sound.</string>
-    <string name="setting_iphone_find_offline">Not connected</string>
-    <string name="setting_iphone_find_sent">Playing</string>
-    <string name="setting_iphone_find_go">Play loud</string>
     <string name="iphone_channel">iPhone notifications</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Back: %1$s</string>

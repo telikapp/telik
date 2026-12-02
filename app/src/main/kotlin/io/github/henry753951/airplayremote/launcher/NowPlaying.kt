@@ -79,27 +79,8 @@ data class NowPlaying(
     /** 008: the length and the position at the time of the update, in ms. */
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
-    /** 019: the player app of the iPhone when the media plays on the iPhone, else null. */
-    val iphoneApp: String? = null,
-) {
-    companion object {
-        /** 019 plan D4: the media of the TV wins. With no TV media, the card shows the iPhone media. */
-        fun pick(tv: NowPlaying?, iphone: io.github.henry753951.airplayremote.ancs.Ams.Media?): NowPlaying? =
-            tv ?: iphone?.takeIf { it.showsOnHome }?.let {
-                NowPlaying(
-                    packageName = "",
-                    title = it.title,
-                    subtitle = it.artist.ifBlank { it.album },
-                    art = null,
-                    playing = it.playing,
-                    canNext = it.can(io.github.henry753951.airplayremote.ancs.Ams.CMD_NEXT),
-                    durationMs = (it.durationS * 1000).toLong(),
-                    positionMs = (it.elapsed * 1000).toLong(),
-                    iphoneApp = it.player,
-                )
-            }
-    }
-}
+)
+
 
 class NowPlayingWatcher(private val context: Context) {
     private val listener = ComponentName(context, NowPlayingListener::class.java)
@@ -147,9 +128,7 @@ class NowPlayingWatcher(private val context: Context) {
     /** 008: skip by [seconds] from the current position, by a seek of the active session. */
     fun skipBy(seconds: Double) {
         val c = active() ?: return
-        val s = c.playbackState ?: return
-        val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
-        val now = s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L
+        val now = livePosition(c.playbackState ?: return)
         val max = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: Long.MAX_VALUE
         c.transportControls.seekTo((now + (seconds * 1000).toLong()).coerceIn(0L, max))
     }
@@ -183,12 +162,14 @@ class NowPlayingWatcher(private val context: Context) {
             canNext = (c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             actions = c.playbackState?.actions ?: 0L,
             durationMs = m.getLong(MediaMetadata.METADATA_KEY_DURATION),
-            positionMs = c.playbackState?.let { s ->
-                // The position of the last update, moved on by the time since, at the playback speed.
-                val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
-                (s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L).coerceAtLeast(0L)
-            } ?: 0L,
+            positionMs = c.playbackState?.let { livePosition(it).coerceAtLeast(0L) } ?: 0L,
         )
+    }
+
+    /** The position of the last update, moved on by the time since, at the playback speed. */
+    private fun livePosition(s: PlaybackState): Long {
+        val since = android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime
+        return s.position + if (s.state == PlaybackState.STATE_PLAYING) (since * s.playbackSpeed).toLong() else 0L
     }
 
 }
