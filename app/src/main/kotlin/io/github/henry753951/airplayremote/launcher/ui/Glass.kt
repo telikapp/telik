@@ -16,11 +16,7 @@ import androidx.compose.ui.unit.dp
 fun Modifier.glassPanel(shape: Shape, enabled: Boolean): Modifier =
     if (enabled) {
         this.background(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.07f))),
-            shape,
-        ).border(
-            1.dp,
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))),
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.10f))),
             shape,
         )
     } else {

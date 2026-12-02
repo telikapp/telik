@@ -76,6 +76,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Input
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PhoneIphone
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +96,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -900,54 +906,63 @@ private fun NotificationList(
 ) {
     val ctx = LocalContext.current
     val timeFormat = remember { android.text.format.DateFormat.getTimeFormat(ctx) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.CenterEnd) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.CenterEnd) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { first.requestFocusUntilLanded() }
         // After a card goes away, the focus goes to the card that takes its place.
         LaunchedEffect(items.size) { if (items.isNotEmpty()) runCatching { first.requestFocus() } }
+        // Spec 021 D4: a floating rounded panel with a dark material, as the side panels of tvOS.
         Column(
-            Modifier.fillMaxHeight().width(400.dp).background(Color(0xF2121519))
-                .padding(start = 20.dp, end = SafeH, top = SafeV, bottom = SafeV),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxHeight().padding(top = 24.dp, bottom = 24.dp, end = 24.dp).width(440.dp)
+                .background(Color(0xFF1C1C1E), RoundedCornerShape(28.dp))
+                .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(stringResource(R.string.home_notifications), color = Color.White, fontSize = TvType.Title3, fontWeight = FontWeight.Medium)
-            Text(stringResource(R.string.home_notifications_hint), color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Caption)
+            Text(stringResource(R.string.home_notifications), color = Color.White, fontSize = TvType.Title1, fontWeight = FontWeight.Bold)
             if (items.isEmpty()) {
-                Text(stringResource(R.string.home_notifications_empty), Modifier.focusRequester(first).focusable(), color = Color.White.copy(alpha = 0.8f), fontSize = TvType.Body)
+                Text(stringResource(R.string.home_notifications_empty), Modifier.focusRequester(first).focusable(), color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Headline)
             }
             androidx.compose.foundation.lazy.LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp, horizontal = 4.dp),
             ) {
                 itemsIndexed(items, key = { _, n -> n.key }) { i, n ->
                     val icon = remember(n.pkg) {
                         if (n.iphoneUid != null) io.github.henry753951.airplayremote.ancs.IphoneNotifications.icon(ctx, n.pkg)?.asImageBitmap()
                         else runCatching { ctx.packageManager.getApplicationIcon(n.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                     }
-                    FocusTile(fancy, if (i == 0) Modifier.focusRequester(first) else Modifier, false, {}, { onDismiss(n) }, null, grow = 1.03f, shadow = false) {
+                    Control(
+                        fancy, if (i == 0) Modifier.fillMaxWidth().focusRequester(first) else Modifier.fillMaxWidth(),
+                        RoundedCornerShape(18.dp), {}, { onDismiss(n) }, null, platter = Color.White.copy(alpha = 0.08f),
+                    ) { color ->
                         Row(
-                            Modifier.fillMaxWidth().glassPanel(RoundedCornerShape(14.dp), fancy).padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (icon != null) {
-                                Image(icon, null, Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)))
+                                Image(icon, null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
                             } else {
-                                Box(Modifier.size(32.dp).background(Color(0xFF3A3F4B), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                    Text(n.app.take(1).uppercase(), color = Color.White, fontSize = TvType.Caption)
+                                Box(Modifier.size(40.dp).background(Color(0xFF3A3A3C), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                    Text(n.app.take(1).uppercase(), color = Color.White, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(
-                                    n.app + " · " + timeFormat.format(java.util.Date(n.time)),
-                                    color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                                if (n.title.isNotBlank()) Text(n.title, color = Color.White, fontSize = TvType.Body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (n.text.isNotBlank()) Text(n.text, color = Color.White.copy(alpha = 0.85f), fontSize = TvType.Caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        n.app.uppercase(), Modifier.weight(1f), color = color.copy(alpha = 0.6f), fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(timeFormat.format(java.util.Date(n.time)), color = color.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+                                }
+                                if (n.title.isNotBlank()) Text(n.title, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (n.text.isNotBlank()) Text(n.text, color = color.copy(alpha = 0.85f), fontSize = TvType.Body, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
             }
+            Text(stringResource(R.string.home_notifications_hint), color = Color.White.copy(alpha = 0.4f), fontSize = TvType.Caption)
         }
     }
 }
@@ -1276,16 +1291,22 @@ private fun NowPlayingCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        FocusTile(fancy, Modifier.weight(1f).height(112.dp), false, onFocused, onOpen, null, grow = 1.03f, shadow = false) {
+        FocusTile(fancy, Modifier.weight(1f).height(112.dp), false, onFocused, onOpen, null, grow = 1.03f, shadow = false, clipShape = RoundedCornerShape(20.dp)) {
             Row(
-                Modifier.fillMaxSize().glassPanel(TileShape, fancy).padding(12.dp),
+                Modifier.fillMaxSize().glassPanel(RoundedCornerShape(20.dp), fancy).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 val art = np.art
                 if (art != null) {
                     val image = remember(art) { art.asImageBitmap() }
-                    Image(image, null, Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                    Image(image, null, Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                } else {
+                    // Spec 021 FR-003: a placeholder in place of the artwork.
+                    Box(
+                        Modifier.size(80.dp).background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Default.MusicNote, null, Modifier.size(36.dp), tint = Color.White.copy(alpha = 0.6f)) }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -1307,10 +1328,16 @@ private fun NowPlayingCard(
                 if (np.playing) Box(Modifier.size(8.dp).clip(CircleShape).background(ActiveDot))
             }
         }
-        ActionButton(stringResource(if (np.playing) R.string.home_np_pause else R.string.home_np_play), fancy, onClick = onPlayPause)
-        if (np.canNext) ActionButton(stringResource(R.string.home_np_next), fancy, onClick = onNext)
+        // Spec 021 D3: round transport controls.
+        IconControl(
+            if (np.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+            stringResource(if (np.playing) R.string.home_np_pause else R.string.home_np_play), fancy, onPlayPause,
+        )
+        if (np.canNext) IconControl(Icons.Default.SkipNext, stringResource(R.string.home_np_next), fancy, onNext)
         // 019 plan D5: Find iPhone on the card of the iPhone media.
-        if (np.iphoneApp != null) ActionButton(stringResource(R.string.setting_iphone_find), fancy, onClick = onFindIphone)
+        if (np.iphoneApp != null) {
+            ActionButton(stringResource(R.string.setting_iphone_find), fancy, icon = Icons.Default.PhoneIphone, onClick = onFindIphone)
+        }
     }
 }
 
@@ -1346,29 +1373,72 @@ private fun Pill(
     icon: ImageVector, label: String, fancy: Boolean, onFocused: () -> Unit,
     onLongClick: (() -> Unit)? = null, iconOnly: Boolean = false, onClick: () -> Unit,
 ) {
-    FocusTile(fancy, Modifier.height(36.dp), false, onFocused, onClick, onLongClick, grow = 1.08f, shadow = false) {
+    Control(fancy, Modifier.height(40.dp), CircleShape, onFocused, onClick, onLongClick) { color ->
         Row(
-            Modifier.glassPanel(RoundedCornerShape(18.dp), fancy).padding(horizontal = if (iconOnly) 9.dp else 14.dp).height(36.dp),
+            Modifier.padding(horizontal = if (iconOnly) 10.dp else 16.dp).height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(icon, if (iconOnly) label else null, Modifier.size(18.dp), tint = Color.White)
-            if (!iconOnly) Text(label, color = Color.White, fontSize = TvType.Caption, fontWeight = FontWeight.Medium, maxLines = 1)
+            Icon(icon, if (iconOnly) label else null, Modifier.size(20.dp), tint = color)
+            if (!iconOnly) Text(label, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun ActionButton(
-    label: String, fancy: Boolean, modifier: Modifier = Modifier, wide: Boolean = false, onClick: () -> Unit,
+    label: String, fancy: Boolean, modifier: Modifier = Modifier, wide: Boolean = false,
+    icon: ImageVector? = null, onClick: () -> Unit,
 ) {
-    FocusTile(fancy, modifier, false, {}, onClick, null, grow = 1.04f, shadow = false) {
-        Box(
-            (if (wide) Modifier.fillMaxWidth() else Modifier).glassPanel(TileShape, fancy).padding(horizontal = 16.dp).height(40.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) { Text(label, color = Color.White, fontSize = TvType.Body, fontWeight = FontWeight.Medium, maxLines = 1) }
+    Control(fancy, modifier, CircleShape, {}, onClick, null) { color ->
+        Row(
+            (if (wide) Modifier.fillMaxWidth() else Modifier).padding(horizontal = 22.dp).height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, if (wide) Alignment.CenterHorizontally else Alignment.Start),
+        ) {
+            if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = color)
+            Text(label, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
+
+/** Spec 021 D3: a round button with one icon, as the transport controls of the tvOS player. */
+@Composable
+private fun IconControl(icon: ImageVector, label: String, fancy: Boolean, onClick: () -> Unit) {
+    Control(fancy, Modifier.size(56.dp), CircleShape, {}, onClick, null) { color ->
+        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(28.dp), tint = color) }
+    }
+}
+
+/**
+ * Spec 021 FR-002: the tvOS control. Without focus it is a translucent platter. In focus it is white with dark content
+ * and grows. The content gets the color to use (plan D1: a control recomposes on focus).
+ */
+@Composable
+private fun Control(
+    fancy: Boolean,
+    modifier: Modifier,
+    shape: Shape,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    platter: Color = Color.White.copy(alpha = 0.14f),
+    content: @Composable (Color) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val time = if (fancy) 160 else 0
+    val bg by androidx.compose.animation.animateColorAsState(if (focused) Color.White else platter, tween(time), label = "platter")
+    val fg by androidx.compose.animation.animateColorAsState(if (focused) ControlInk else Color.White, tween(time), label = "ink")
+    FocusTile(
+        fancy, modifier.onFocusChanged { focused = it.isFocused }, false, onFocused, onClick, onLongClick,
+        grow = 1.1f, shadow = false, plain = true, clipShape = shape,
+    ) {
+        Box(Modifier.background(bg, shape)) { content(fg) }
+    }
+}
+
+/** The dark content of a control in focus. */
+private val ControlInk = Color(0xFF1C1C1E)
 
 /**
  * Focus effect: scale, a small tilt and a light sweep. All of it runs in graphicsLayer and
@@ -1386,6 +1456,9 @@ private fun FocusTile(
     // A shadow shows through translucent glass as a dark band, so glass tiles go without it.
     shadow: Boolean = true,
     glow: Color = Color.Black,
+    // Spec 021: a control draws its own focus (the white platter), so the tile draws no highlight and no frame.
+    plain: Boolean = false,
+    clipShape: Shape = TileShape,
     content: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1442,10 +1515,12 @@ private fun FocusTile(
             .pointerInput(onClick, onLongClick) {
                 detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick?.invoke() })
             }
-            .clip(TileShape)
+            .clip(clipShape)
             .drawWithContent {
                 drawContent()
-                if (t > 0f && fancy) {
+                if (plain) {
+                    // The control shows its focus with its own colors.
+                } else if (t > 0f && fancy) {
                     // Depth without a frame (US8): a soft top highlight and one sweep of light.
                     drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f * t), 0.45f to Color.Transparent))
                     val p = sweep.value
