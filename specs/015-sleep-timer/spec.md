@@ -4,8 +4,8 @@
 
 **Created**: 2026-12-01
 
-**Status**: In progress. Most checks on the TV passed. HDMI with a signal, the screensaver, Apple Home and claude.ai
-are open (tasks.md).
+**Status**: In progress. All checks on the TV passed except HDMI with a signal (T041, T042): the TV of the check
+has no source on its HDMI inputs (tasks.md).
 
 **Input**: The coordinator task of 2026-12-01: "a sleep timer: 30, 60 or 90 minutes or off, with the remote. The Home
 screen shows the minutes that remain. A warning over the video one minute before. One press adds 30 minutes. Then the

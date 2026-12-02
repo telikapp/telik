@@ -1,7 +1,9 @@
 package io.github.henry753951.airplayremote.launcher
 
+import io.github.henry753951.airplayremote.ancs.IphoneNotifications
+import io.github.henry753951.airplayremote.ancs.NotificationStore
+import kotlinx.coroutines.flow.combine
 import android.Manifest
-import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -41,6 +43,7 @@ import io.github.henry753951.airplayremote.launcher.ui.InputEntry
 import io.github.henry753951.airplayremote.sleep.SleepTimer
 import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import io.github.henry753951.airplayremote.ui.TvHomeEntry
+import io.github.henry753951.airplayremote.ancs.IphoneMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -69,10 +72,6 @@ class LauncherActivity : ComponentActivity() {
     private var previewItems: List<PreviewItem> = emptyList()
     private lateinit var nowPlaying: NowPlayingWatcher
 
-    private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        refreshDefault()
-    }
-
     // FR-019: the Home screen asks for what MainActivity asked for before, and starts AirPlay.
     private var askedLocalNetwork = false
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -89,11 +88,14 @@ class LauncherActivity : ComponentActivity() {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        // Home is the root: Back only closes edit mode or the menu.
+        // Home is the root: Back only closes edit mode or the menus.
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (state.editing != null || state.menuOpen || state.editingFavorite != null || state.appMenu != null) {
-                    state = state.copy(editing = null, menuOpen = false, editingFavorite = null, appMenu = null)
+                if (state.notificationsOpen) {
+                    NotificationStore.markRead(System.currentTimeMillis())
+                    state = state.copy(notificationsOpen = false)
+                } else if (state.editing != null || state.editingFavorite != null || state.appMenu != null) {
+                    state = state.copy(editing = null, editingFavorite = null, appMenu = null)
                 }
             }
         })
@@ -102,7 +104,7 @@ class LauncherActivity : ComponentActivity() {
         telik = TelikWatcher(this, lifecycleScope)
         nowPlaying = NowPlayingWatcher(this)
         state = state.copy(
-            inputs = loadInputs(), isDefault = isDefaultHome(), glass = prefs().getBoolean(GLASS, true),
+            inputs = loadInputs(), isDefault = HomeRole.isDefault(this), glass = HomeRole.glass(this),
             localNetwork = hasLocalNetwork(),
         )
         // Start once per launch, as MainActivity did. Home comes back often, and a user who
@@ -122,9 +124,10 @@ class LauncherActivity : ComponentActivity() {
                 onTelikEntry = ::openTelikEntry,
                 onAttention = ::fixAttention,
                 onToggleFavorite = ::toggleFavorite,
-                onNowPlaying = { state.nowPlaying?.let { openPackage(it.packageName) } },
-                onPlayPause = { nowPlaying.playPause() },
-                onNext = { nowPlaying.next() },
+                onNowPlaying = { state.nowPlaying?.takeIf { it.iphoneApp == null }?.let { openPackage(it.packageName) } },
+                onPlayPause = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.playPause() else nowPlaying.playPause() },
+                onNext = { if (state.nowPlaying?.iphoneApp != null) IphoneMedia.next() else nowPlaying.next() },
+                onFindIphone = { IphoneMedia.find() },
                 onAllowNowPlaying = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) },
                 onDismissNowPlaying = {
                     prefs().edit().putBoolean(NP_DISMISSED, true).apply()
@@ -141,12 +144,8 @@ class LauncherActivity : ComponentActivity() {
                 onSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
                 onSearch = { open(Intent("android.search.action.GLOBAL_SEARCH")) },
                 onSleep = ::nextSleep,
-                onMakeDefault = ::requestHome,
-                onRestoreOld = ::restoreOldHome,
-                onToggleGlass = ::toggleGlass,
                 onEdit = { state = state.copy(editing = it) },
                 onCloseEdit = { state = state.copy(editing = null) },
-                onMenu = { state = state.copy(menuOpen = it) },
                 onMove = { pkg, d -> update { it.copy(order = TileLayout.move(fullOrder(), pkg, d)) } },
                 onHide = { pkg, h -> update { TileLayout.setHidden(it.copy(order = fullOrder()), pkg, h) } },
                 onAppMenu = { pkg -> state = state.copy(appMenu = pkg, menuShortcuts = pkg?.let(::shortcutsOf).orEmpty()) },
@@ -156,15 +155,32 @@ class LauncherActivity : ComponentActivity() {
                 onInfo = { pkg ->
                     open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)))
                 },
+                onNotifications = { open ->
+                    NotificationStore.markRead(System.currentTimeMillis())
+                    state = state.copy(notificationsOpen = open)
+                },
+                onDismissNotification = { n ->
+                    val uid = n.iphoneUid
+                    if (uid != null) IphoneNotifications.dismiss(uid) else NowPlayingListener.dismiss(n.key)
+                },
             )
         }
 
         lifecycleScope.launch { store.layout.collect { layout = it; rebuild() } }
         lifecycleScope.launch { repo.apps.collect { apps = it; rebuild() } }
         lifecycleScope.launch { store.favorites.collect { favorites = it; rebuild() } }
-        lifecycleScope.launch { nowPlaying.current.collect { state = state.copy(nowPlaying = it) } }
+        lifecycleScope.launch {
+            // 019: the iPhone media shows when the TV plays nothing.
+            combine(nowPlaying.current, IphoneMedia.media) { tv, iphone -> NowPlaying.pick(tv, iphone) }
+                .collect { state = state.copy(nowPlaying = it) }
+        }
         lifecycleScope.launch {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
+        }
+        lifecycleScope.launch {
+            combine(NotificationStore.iphone, NotificationStore.tv, NotificationStore.seen) { i, t, seen ->
+                NotificationStore.merge(i, t).let { it to NotificationStore.unread(it, seen) }
+            }.collect { (list, unread) -> state = state.copy(notifications = list, unread = unread) }
         }
         lifecycleScope.launch { SleepTimerHost.get(this@LauncherActivity).end.collect { state = state.copy(sleepEnd = it) } }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { batteries() } }
@@ -264,7 +280,8 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::store.isInitialized) refreshDefault()
+        // 018: the Telik settings change these.
+        if (::store.isInitialized) state = state.copy(isDefault = HomeRole.isDefault(this), glass = HomeRole.glass(this))
         refreshListingsHint()
         // US5: Watch Next can change while another app is open, so read it on each return.
         lifecycleScope.launch {
@@ -446,38 +463,6 @@ class LauncherActivity : ComponentActivity() {
     private fun openInput(id: String) =
         open(Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id)))
 
-    private fun isDefaultHome(): Boolean {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName == packageName
-    }
-
-    private fun refreshDefault() { state = state.copy(isDefault = isDefaultHome()) }
-
-    /** Role dialog if the TV has one, then the system Home settings, then the chooser. */
-    private fun requestHome() {
-        guard.setHomeEnabled(true)
-        val rm = getSystemService(RoleManager::class.java)
-        val intent = when {
-            rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME) ->
-                rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
-            packageManager.resolveActivity(Intent(Settings.ACTION_HOME_SETTINGS), 0) != null ->
-                Intent(Settings.ACTION_HOME_SETTINGS)
-            else -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        }
-        try { roleRequest.launch(intent) } catch (_: Exception) {
-            Toast.makeText(this, R.string.home_cannot_open, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** FR-007: one path back. Switching the alias off hands Home to the maker screen. */
-    private fun restoreOldHome() {
-        guard.setHomeEnabled(false)
-        Toast.makeText(this, R.string.home_restored, Toast.LENGTH_LONG).show()
-        state = state.copy(menuOpen = false)
-        refreshDefault()
-    }
-
     /** Spec 015: the next choice of the sleep timer. Standby needs the accessibility service. */
     private fun nextSleep() {
         if (SleepTimerHost.get(this).next() != SleepTimer.Start.NO_ACCESS) return
@@ -485,17 +470,10 @@ class LauncherActivity : ComponentActivity() {
         open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
-    private fun toggleGlass() {
-        val on = !state.glass
-        prefs().edit().putBoolean(GLASS, on).apply()
-        state = state.copy(glass = on)
-    }
-
-    private fun prefs() = getSharedPreferences("launcher_ui", MODE_PRIVATE)
+    private fun prefs() = getSharedPreferences(HomeRole.PREFS, MODE_PRIVATE)
 
     private companion object {
         val PACKAGE_NAME = Regex("[A-Za-z0-9_.]+")
-        const val GLASS = "glass"
         const val BATTERY_TICK_MS = 30_000L
         const val NP_DISMISSED = "now_playing_hint_dismissed"
         const val LISTINGS_DISMISSED = "listings_hint_dismissed"

@@ -16,16 +16,20 @@ Homebridge, server or iPhone app.
 - The iPhone keyboard for standard Android text fields, including Cyrillic. Apps that draw their own
   on-screen keyboard may not respond.
 - AirPlay screen mirroring and audio from iPhone, iPad and Mac.
-- One Telik screen that can also be the TV Home screen: HDMI inputs, search, settings, your apps,
+- One Telik screen that can also be the TV Home screen: search, settings, your apps,
   and cards for Screen Mirroring, the remote, headphones, the Home app and HomePod sound with their
   state. Hold OK on an app to move or hide it. Telik does not become the Home screen until you
   choose it.
 - A sleep timer next to the clock: 30, 60 or 90 minutes. One minute before the end, a warning shows over the video,
   and OK adds 30 minutes.
+- The Telik settings have a "Home screen" page: make Telik the Home screen, the glass effect, and a way back
+  to the previous Home screen.
 - iPhone notifications at the top right over any app, through Bluetooth like an Apple Watch. Nothing to
   install on the iPhone. Calls can be answered with OK and declined with Back.
 - The battery of the iPhone and of AirPods near the TV in the Home screen top bar. A low charge shows in red.
   Off by default.
+- The iPhone track on the Home screen when the TV plays nothing, with play, pause and next. Find iPhone plays
+  the last track of the iPhone at full volume.
 - A TV tile in Apple Home with power, volume and app inputs.
 - Experimental TV audio output to a HomePod.
 - A Headphones button on the home screen connects and disconnects AirPods. An optional setting connects them when the TV turns on. Needs network debugging on the TV.

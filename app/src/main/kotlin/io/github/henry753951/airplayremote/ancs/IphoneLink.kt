@@ -98,6 +98,9 @@ object IphoneLink {
 
     private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
 
+    /** Spec 019: runs [op] on the GATT queue of this link, after the operations that are already in it. */
+    internal fun queue(op: (BluetoothGatt) -> Boolean) = handler.post { enqueue(op) }
+
     private fun open() {
         val ctx = app ?: return
         if (!hasPermissions(ctx)) {
@@ -126,6 +129,7 @@ object IphoneLink {
         asked.clear()
         busy = false
         reader.reset()
+        IphoneMedia.reset()
     }
 
     private fun advertise(start: Boolean) {
@@ -183,6 +187,7 @@ object IphoneLink {
         busy = false
         tries = 0
         reader.reset()
+        IphoneMedia.reset()
         if (on) _state.value = State(Status.WAITING, _state.value.name)
     }
 
@@ -242,6 +247,8 @@ object IphoneLink {
             }
             // Spec 020: the battery of the iPhone, after ANCS.
             IphoneBattery.ops(gatt).forEach(::enqueue)
+            // Spec 019: the media service queues its operations after the ANCS subscriptions.
+            IphoneMedia.onServices(gatt)
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -258,17 +265,18 @@ object IphoneLink {
             next(gatt)
         }
 
-        override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            if (status == BluetoothGatt.GATT_SUCCESS) IphoneBattery.onValue(ch, value)
-            next(gatt)
-        }
-
         override fun onCharacteristicChanged(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
             when (ch.uuid) {
                 Ancs.NOTIFICATION_SOURCE -> onEvent(ch, value)
                 Ancs.DATA_SOURCE -> onData(value)
-                else -> IphoneBattery.onValue(ch, value)
+                else -> if (!IphoneMedia.onChanged(ch.uuid, value)) IphoneBattery.onValue(ch, value)
             }
+        }
+
+        override fun onCharacteristicRead(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) IphoneBattery.onValue(ch, value)
+            IphoneMedia.onRead(ch.uuid, value, status)
+            next(gatt)
         }
     }
 
