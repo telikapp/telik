@@ -1008,7 +1008,6 @@ private fun PermissionHint(text: String, fancy: Boolean, onAllow: () -> Unit, on
     }
 }
 
-/** Label under a tile: only the tile in focus shows it (Apple TV Home screen). */
 /** A Watch Next card (US5): the art, the progress, and the title in the title area on focus. */
 @Composable
 private fun WatchNextCard(item: WatchNextItem, fancy: Boolean, modifier: Modifier, onFocused: (FocusInfo) -> Unit, onClick: () -> Unit) {
@@ -1084,6 +1083,7 @@ private fun rememberAppLabel(pkg: String): String? {
     }
 }
 
+/** Label under a tile: only the tile in focus shows it (Apple TV Home screen). */
 @Composable
 private fun FocusLabel(text: String, visible: Boolean) {
     // With the large title on screen, the name shows once: there, not under the tile.
@@ -1266,7 +1266,7 @@ private fun speakerLine(s: SpeakerOutputState): String = when {
     else -> stringResource(R.string.speaker_home_sub)
 }
 
-/** A large glass card in the Telik row: the entry's icon, its name and its state. */
+/** A problem shows in the title area only when it stays this long, so a short state change does not blink. */
 private const val ATTENTION_DELAY_MS = 1_500L
 
 @Composable
