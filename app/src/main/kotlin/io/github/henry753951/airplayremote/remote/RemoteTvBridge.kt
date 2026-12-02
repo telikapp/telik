@@ -113,10 +113,6 @@ class RemoteTvBridge(private val context: Context) {
         TvLaunch.start(context, intent)
     }
 
-    /**
-     * Play, pause, next and previous from the iPhone. The audio service gives the key to the
-     * active media session, so the bridge needs no session access for the commands.
-     */
     /** True for an app in front that is not a Home screen: it may play media with no session. */
     private fun isPlayer(pkg: String?): Boolean {
         if (pkg == null || pkg == context.packageName || pkg == "com.android.systemui") return false
@@ -124,6 +120,10 @@ class RemoteTvBridge(private val context: Context) {
         return context.packageManager.queryIntentActivities(home, 0).none { it.activityInfo.packageName == pkg }
     }
 
+    /**
+     * Play, pause, next and previous from the iPhone. The audio service gives the key to the
+     * active media session, so the bridge needs no session access for the commands.
+     */
     fun mediaKey(name: String): Boolean {
         val hasSession = media.current.value != null
         if (name.startsWith("media_skip:")) {

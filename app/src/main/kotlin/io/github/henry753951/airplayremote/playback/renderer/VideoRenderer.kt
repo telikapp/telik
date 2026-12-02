@@ -22,6 +22,7 @@ class VideoRenderer(ctx: Context) {
     private var videoWidth = 0
     private var videoHeight = 0
     private var firstFrameQueued = false
+    private val outputInfo = MediaCodec.BufferInfo()
 
     // stats
     @Volatile var fps = 0; private set
@@ -32,7 +33,6 @@ class VideoRenderer(ctx: Context) {
     @Volatile var framePacingJitterUs = 0L; private set
 
     var colorRange = "auto"
-    @Volatile var colorInfo = ""; private set
     var enforceSdr = true
     var keyAllowFrameDrop = true
     var scheduledOutputBufferRelease = true
@@ -271,7 +271,7 @@ class VideoRenderer(ctx: Context) {
 
     private fun drainOutput() {
         val c = codec ?: return
-        val info = MediaCodec.BufferInfo()
+        val info = outputInfo
         while (true) {
             val idx = c.dequeueOutputBuffer(info, 0)
             if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -281,7 +281,7 @@ class VideoRenderer(ctx: Context) {
                     value(MediaFormat.KEY_COLOR_STANDARD), value(MediaFormat.KEY_COLOR_RANGE),
                     value(MediaFormat.KEY_COLOR_TRANSFER), value(MediaFormat.KEY_COLOR_FORMAT)
                 )
-                colorInfo = listOf(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.KEY_COLOR_RANGE,
+                val colorInfo = listOf(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.KEY_COLOR_RANGE,
                     MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.KEY_COLOR_FORMAT).joinToString { "$it=${if (f.containsKey(it)) f.getInteger(it) else 0}" }
                 Log.i(TAG, "Decoder output: $colorInfo")
                 benchmarkLogCallback?.invoke("Decoder output: $colorInfo")

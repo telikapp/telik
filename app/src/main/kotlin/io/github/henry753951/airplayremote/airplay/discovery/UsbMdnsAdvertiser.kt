@@ -63,6 +63,7 @@ class UsbMdnsAdvertiser(
 
     private fun _loop() {
         val buf = ByteArray(9000)
+        val packet = DatagramPacket(buf, buf.size)
         var nextScan = 0L
         try {
             while (running) {
@@ -77,7 +78,7 @@ class UsbMdnsAdvertiser(
                     continue
                 }
                 _tick(l, now)
-                val packet = DatagramPacket(buf, buf.size)
+                packet.length = buf.size
                 try {
                     l.socket.receive(packet)
                 } catch (_: SocketTimeoutException) {

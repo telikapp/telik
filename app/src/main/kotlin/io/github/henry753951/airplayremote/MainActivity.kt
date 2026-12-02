@@ -70,9 +70,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) pageRequest.value = intent.getStringExtra(EXTRA_PAGE)
 
         val missing = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !_granted(Manifest.permission.POST_NOTIFICATIONS)) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            if (!_granted(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
             if (!hasLocalNetwork()) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
         if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray())
@@ -100,15 +98,13 @@ class MainActivity : ComponentActivity() {
         }
 
         // auto-enter pre-declared in pip params
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            lifecycleScope.launch {
-                repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    combine(
-                        viewModel.serverState, viewModel.connectionCount,
-                        viewModel.videoPlaybackActive, viewModel.videoPlaybackAspect,
-                        viewModel.videoAspect
-                    ) { _, _, _, _, _ -> }.collect { setPictureInPictureParams(_pipParams()) }
-                }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    viewModel.serverState, viewModel.connectionCount,
+                    viewModel.videoPlaybackActive, viewModel.videoPlaybackAspect,
+                    viewModel.videoAspect
+                ) { _, _, _, _, _ -> }.collect { setPictureInPictureParams(_pipParams()) }
             }
         }
 
@@ -182,20 +178,15 @@ class MainActivity : ComponentActivity() {
 
     fun enterPip() {
         // this TV's launcher has no pip; the service keeps receiving in the background instead
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isTvDevice()) return
+        if (isTvDevice()) return
         enterPictureInPictureMode(_pipParams())
     }
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
     private fun _pipParams(): PictureInPictureParams {
         val aspect = if (viewModel.videoPlaybackActive.value) viewModel.videoPlaybackAspect.value
             else viewModel.videoAspect.value
         val rational = Rational((aspect * 1000).toInt().coerceIn(1, 2390), 1000)
-        val builder = PictureInPictureParams.Builder().setAspectRatio(rational)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(_shouldAutoPip())
-        }
-        return builder.build()
+        return PictureInPictureParams.Builder().setAspectRatio(rational).setAutoEnterEnabled(_shouldAutoPip()).build()
     }
 
     private fun _shouldAutoPip(): Boolean =
@@ -206,7 +197,6 @@ class MainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (isTvDevice()) viewModel.disconnectSession()
-        else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && _shouldAutoPip()) enterPip()
     }
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {

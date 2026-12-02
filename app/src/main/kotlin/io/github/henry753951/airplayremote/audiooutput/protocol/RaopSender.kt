@@ -34,8 +34,6 @@ class RaopSender(
     private val device: AirplayDevice,
     private val listener: Listener
 ) {
-    val deviceName: String get() = device.name
-
     interface Listener {
         fun onState(state: State)
         fun onLog(message: String)
@@ -57,7 +55,7 @@ class RaopSender(
         private const val AUDIO_TX_MAX = 1024
     }
 
-    /** Receiver buffering policy: 按预缓冲时长降序排列（UI 芯片从左到右）。 */
+    /** Receiver buffering policy: 按预缓冲时长降序排列。 */
     enum class LatencyMode(val frames: Int, val min: Int, val max: Int) {
         // 弱网专用：接收端预缓冲 2 秒（1~4 秒区间）。HomePod 实测 3/4 秒会失声，2 秒最稳
         SAFE(88200, 44100, 176400),
@@ -116,7 +114,7 @@ class RaopSender(
     private var deviceAddress: InetAddress? = null
     private var masterClock: AudioMasterClock? = null
 
-    // 捕获硬件实测速率（44.1kHz 域），由 AudioCapture 回调更新
+    // 捕获硬件实测速率（44.1kHz 域），由 PlaybackCapture 回调更新
     @Volatile
     private var captureRate = 0.0
 
@@ -278,7 +276,7 @@ class RaopSender(
         // Socket I/O stays on the background volume-flush thread.
     }
 
-    /** 捕获时钟锁定后由 AudioCapture 回调（44.1kHz 域速率）。 */
+    /** 捕获时钟锁定后由 PlaybackCapture 回调（44.1kHz 域速率）。 */
     fun onCaptureRate(rate: Double) {
         if (rate > 0.0) captureRate = rate
     }

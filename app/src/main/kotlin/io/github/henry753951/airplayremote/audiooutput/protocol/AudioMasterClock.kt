@@ -31,12 +31,9 @@ class AudioMasterClock(
     @Volatile
     private var running = false
 
-    // 最近一次有效的 (framePosition, nanoTime)
+    // 最近一次有效的 framePosition
     @Volatile
     private var lastFrame = 0L
-
-    @Volatile
-    private var lastNano = 0L
 
     @Volatile
     private var measuredRate = 0.0
@@ -171,7 +168,6 @@ class AudioMasterClock(
                 }
                 stall = 0
                 lastFrame = f
-                lastNano = n
                 frames[head] = f
                 nanos[head] = n
                 head = (head + 1) % frames.size

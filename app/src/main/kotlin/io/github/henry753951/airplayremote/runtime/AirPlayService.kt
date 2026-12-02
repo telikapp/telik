@@ -16,7 +16,6 @@ import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Binder
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -1064,17 +1063,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     )
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.notification_channel),
             NotificationManager.IMPORTANCE_LOW
         )
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
-    }
-
-    private fun buildNotification(): Notification {
-        return _buildMediaNotification()
     }
 
     // One CPU lock for both receivers; eco mode releases it when no client is connected.
@@ -1087,15 +1081,11 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(),
+            _buildMediaNotification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         )
         foregroundStarted = true
         updatePowerPolicy()
-    }
-
-    private fun shouldLaunchOnConnect(): Boolean {
-        return prefs[Prefs.LAUNCH_ON_CONNECT]
     }
 
     private fun _buildMediaNotification(): Notification {
@@ -1134,11 +1124,11 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private fun showSession() {
         if (_sessionShown) return
         _sessionShown = true
-        if (shouldLaunchOnConnect()) launchMainActivity()
+        if (prefs[Prefs.LAUNCH_ON_CONNECT]) launchMainActivity()
     }
 
     private fun launchMainActivity() {
-        Handler(Looper.getMainLooper()).post {
+        _mainHandler.post {
             val launchIntent = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             try {
