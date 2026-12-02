@@ -34,15 +34,10 @@
     <string name="tv_power_standby">Receive in Standby</string>
     <string name="tv_power_saving">Power Saving</string>
     <string name="tv_home_title">Telik</string>
-    <string name="tv_home_hint">Open Screen Mirroring on your iPhone, iPad or Mac, then choose “%1$s”.</string>
     <string name="tv_home_cast">Screen Mirroring</string>
-    <string name="tv_home_cast_sub">From iPhone, iPad or Mac</string>
     <string name="tv_home_remote">Apple TV Remote</string>
     <string name="tv_home_homekit">Apple Home</string>
     <string name="tv_home_homekit_sub">Add this TV to the Home app</string>
-    <string name="tv_home_remote_sub">Control this TV with iPhone</string>
-    <string name="tv_home_remote_off">Off</string>
-    <string name="tv_home_settings_sub">Picture, sound, remote and power</string>
     <string name="tv_attn_permission">Nearby Devices Permission Needed</string>
     <string name="tv_attn_airplay_error">AirPlay Couldn’t Start</string>
     <string name="tv_attn_airplay_error_body">Make sure this TV is connected to a network, then try again.</string>
@@ -134,7 +129,6 @@
     <string name="error_label">Error</string>
     <string name="stopped_label">Stopped</string>
     <string name="btn_start">Start</string>
-    <string name="btn_stop">Stop</string>
     <string name="btn_allow">Allow</string>
     <string name="btn_open_settings">Open settings</string>
     <string name="local_network_label">Nearby devices access needed</string>
@@ -153,7 +147,6 @@
     <string name="volume_client">Sender volume</string>
     <string name="volume_value">%1$d%%</string>
     <string name="cd_download">Download video</string>
-    <string name="cd_cancel_download">Cancel download</string>
 
     <!-- Video download -->
     <string name="download_saved">Saved to %1$s</string>
@@ -178,7 +171,6 @@
     <string name="scale_hundred_percent">100%</string>
 
     <!-- Dialogs -->
-    <string name="btn_ok">OK</string>
 
     <!-- Logs screen -->
     <string name="btn_export">Export</string>
@@ -235,7 +227,6 @@
     <string name="chip_usb_only">USB only</string>
     <string name="setting_resolution">Resolution</string>
     <string name="setting_resolution_desc">Video resolution advertised to senders</string>
-    <string name="setting_resolution_placeholder">[W]x[H]</string>
     <string name="setting_resolution_width">Width</string>
     <string name="setting_resolution_height">Height</string>
     <string name="setting_max_fps">Maximum FPS</string>
@@ -336,7 +327,6 @@
     <string name="home_entry_telik">Telik settings</string>
     <string name="home_entry_settings">Settings</string>
     <string name="home_entry_search">Search</string>
-    <string name="home_entry_input">Input</string>
     <string name="home_notifications">Notifications</string>
     <string name="home_notifications_hint">OK: remove · Back: close</string>
     <string name="home_notifications_empty">No notifications</string>
@@ -356,7 +346,6 @@
     <string name="home_edit_show">Show</string>
     <string name="home_edit_info">App info</string>
     <string name="home_edit_done">Done</string>
-    <string name="home_fav_title">Favorites</string>
     <string name="home_apps_title">Apps</string>
     <string name="home_recent_title">Recent</string>
     <string name="home_cw_title">Continue watching</string>
@@ -419,12 +408,6 @@
     <string name="battery_case">case %1$d</string>
     <string name="battery_percent">%1$d%%</string>
     <string name="battery_charging">Charging</string>
-    <string name="home_np_iphone">iPhone · %1$s</string>
-    <string name="setting_iphone_find">Find iPhone</string>
-    <string name="setting_iphone_find_desc">The iPhone plays its last track at full volume. This needs a music or podcast app with a last track. It is not the Find My sound.</string>
-    <string name="setting_iphone_find_offline">Not connected</string>
-    <string name="setting_iphone_find_sent">Playing</string>
-    <string name="setting_iphone_find_go">Play loud</string>
     <string name="iphone_channel">iPhone notifications</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Back: %1$s</string>

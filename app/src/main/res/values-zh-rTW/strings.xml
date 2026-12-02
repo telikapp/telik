@@ -34,13 +34,8 @@
     <string name="tv_power_standby">待機接收</string>
     <string name="tv_power_saving">省電</string>
     <string name="tv_home_title">投放到這台電視</string>
-    <string name="tv_home_hint">在 iPhone、iPad 或 Mac 上開啟「螢幕鏡像輸出」，然後選擇「%1$s」。</string>
     <string name="tv_home_cast">投放畫面</string>
-    <string name="tv_home_cast_sub">從 iPhone、iPad 或 Mac 投放</string>
     <string name="tv_home_remote">Apple TV 遙控器</string>
-    <string name="tv_home_remote_sub">使用 iPhone 操作這台電視</string>
-    <string name="tv_home_remote_off">已關閉</string>
-    <string name="tv_home_settings_sub">影像、音訊、遙控器與電源</string>
     <string name="tv_attn_permission">需要存取附近裝置的權限</string>
     <string name="tv_attn_airplay_error">AirPlay 無法啟動</string>
     <string name="tv_attn_airplay_error_body">請確認電視已連上網路，然後再試一次。</string>
@@ -126,7 +121,6 @@
     <string name="error_label">發生錯誤</string>
     <string name="stopped_label">已停止</string>
     <string name="btn_start">啟動接收</string>
-    <string name="btn_stop">停止接收</string>
     <string name="btn_allow">允許存取</string>
     <string name="btn_open_settings">開啟設定</string>
     <string name="local_network_label">需要附近裝置存取權限</string>
@@ -143,7 +137,6 @@
     <string name="volume_client">傳送裝置音量</string>
     <string name="volume_value">%1$d%%</string>
     <string name="cd_download">下載影片</string>
-    <string name="cd_cancel_download">取消下載</string>
     <string name="download_saved">已儲存至 %1$s</string>
     <string name="download_failed">下載失敗</string>
     <string name="gesture_seek_seconds">%1$d 秒</string>
@@ -160,7 +153,6 @@
     <string name="scale_stretch">拉伸填滿</string>
     <string name="scale_crop">裁切填滿</string>
     <string name="scale_hundred_percent">100%</string>
-    <string name="btn_ok">確定</string>
     <string name="btn_export">匯出</string>
     <string name="btn_clear">清除</string>
     <string name="export_logs_chooser_title">匯出診斷紀錄</string>
@@ -207,7 +199,6 @@
     <string name="chip_usb_only">僅 USB</string>
     <string name="setting_resolution">解析度</string>
     <string name="setting_resolution_desc">向傳送裝置宣告的影片解析度</string>
-    <string name="setting_resolution_placeholder">[寬]x[高]</string>
     <string name="setting_resolution_width">寬度</string>
     <string name="setting_resolution_height">高度</string>
     <string name="setting_max_fps">最高影格率</string>
@@ -304,7 +295,6 @@
     <string name="home_entry_telik">Telik 設定</string>
     <string name="home_entry_settings">設定</string>
     <string name="home_entry_search">搜尋</string>
-    <string name="home_entry_input">輸入來源</string>
     <string name="home_notifications">通知</string>
     <string name="home_notifications_hint">OK：移除 · 返回：關閉</string>
     <string name="home_notifications_empty">沒有通知</string>
@@ -324,7 +314,6 @@
     <string name="home_edit_show">顯示</string>
     <string name="home_edit_info">應用程式資訊</string>
     <string name="home_edit_done">完成</string>
-    <string name="home_fav_title">我的最愛</string>
     <string name="home_apps_title">應用程式</string>
     <string name="home_recent_title">最近使用</string>
     <string name="home_cw_title">繼續觀看</string>
@@ -387,12 +376,6 @@
     <string name="battery_case">盒 %1$d</string>
     <string name="battery_percent">%1$d%%</string>
     <string name="battery_charging">充電中</string>
-    <string name="home_np_iphone">iPhone · %1$s</string>
-    <string name="setting_iphone_find">尋找 iPhone</string>
-    <string name="setting_iphone_find_desc">iPhone 會以最大音量播放上一首曲目。需要有上一首曲目的音樂或 Podcast App。這不是「尋找」App 的聲音。</string>
-    <string name="setting_iphone_find_offline">未連線</string>
-    <string name="setting_iphone_find_sent">播放中</string>
-    <string name="setting_iphone_find_go">大聲播放</string>
     <string name="iphone_channel">iPhone 通知</string>
     <string name="iphone_key_ok">OK：%1$s</string>
     <string name="iphone_key_back">返回：%1$s</string>

@@ -125,7 +125,7 @@ fun MainScreen(
     val videoSessionPending by viewModel.videoSessionPending.collectAsState()
     val mirroringActive by viewModel.mirroringActive.collectAsState()
     // TV only: a quiet stage between a sender connecting and its first picture
-    val castStage = if (isTv()) {
+    val castStage = if (tvDevice) {
         rememberTvCastStage(
             connected = connections > 0,
             // a pending video session is still loading; keep the stage up until it actually plays
@@ -258,7 +258,7 @@ fun MainScreen(
         val speed by viewModel.videoSpeed.collectAsState()
         val isPipSupported = remember {
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-                !context.isTvDevice()
+                !tvDevice
         }
         var showSpeedSelector by remember { mutableStateOf(false) }
         BackHandler { viewModel.stopVideoPlayback() }
@@ -511,7 +511,7 @@ fun MainScreen(
             )
         }
         castStage?.let { TvCastStageLayer(it, viewModel::disconnectSession) }
-        if (isTv()) tvPins()
+        if (tvDevice) tvPins()
         return
     }
 
@@ -553,7 +553,7 @@ fun MainScreen(
             },
             onPip = onPip
         )
-    } else if (isTv()) {
+    } else if (tvDevice) {
         var tvPage by rememberSaveable { mutableStateOf(TvPage.HOME) }
         // a page opened from the Home screen goes back there, not to this app's own home
         var fromHome by rememberSaveable { mutableStateOf(false) }
@@ -650,7 +650,7 @@ fun MainScreen(
     castStage?.let { TvCastStageLayer(it, viewModel::disconnectSession) }
 
     // pin dialog
-    if (isTv()) tvPins()
+    if (tvDevice) tvPins()
 
 }
 

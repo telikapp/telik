@@ -25,8 +25,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.henry753951.airplayremote.Prefs
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.appSettingsIntent
@@ -144,15 +143,8 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
 
         val ctx = LocalContext.current
-        val lifecycleOwner = LocalLifecycleOwner.current
         var hasOverlayPermission by remember { mutableStateOf(canAutoLaunch(ctx)) }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) hasOverlayPermission = canAutoLaunch(ctx)
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasOverlayPermission = canAutoLaunch(ctx) }
         val needsOverlayPermission = launchOnConnect && !hasOverlayPermission
         val autoLaunch = launchOnConnect && hasOverlayPermission
         ListItem(

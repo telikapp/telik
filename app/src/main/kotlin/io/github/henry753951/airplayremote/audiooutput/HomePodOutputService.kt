@@ -132,7 +132,6 @@ class HomePodOutputService : Service() {
                     val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "airplay-hub:speaker-output").apply { acquire() }
                     wakeLock = lock
                     // Keep Wi-Fi responsive even after the viewer switches to the source player.
-                    @Suppress("DEPRECATION")
                     val networkLock = applicationContext.getSystemService(WifiManager::class.java)
                         ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "airplay-hub:speaker-output")
                     wifiLock = networkLock
@@ -238,19 +237,17 @@ class HomePodOutputService : Service() {
         if (oldCallback != null) {
             try { oldProjection?.unregisterCallback(oldCallback) } catch (_: RuntimeException) { }
         }
-        if (oldSender != null || oldCapture != null || oldProjection != null) cleanup.execute {
-            try { if (Build.VERSION.SDK_INT >= 29) oldCapture?.stop() } finally {
-                try { oldSender?.stop() } finally {
-                    try { oldProjection?.stop() } finally {
-                        oldWifiLock?.let { if (it.isHeld) it.release() }
-                        oldWakeLock?.let { if (it.isHeld) it.release() }
-                    }
-                }
-            }
-        } else {
+        val releaseLocks = {
             oldWifiLock?.let { if (it.isHeld) it.release() }
             oldWakeLock?.let { if (it.isHeld) it.release() }
         }
+        if (oldSender != null || oldCapture != null || oldProjection != null) cleanup.execute {
+            try { if (Build.VERSION.SDK_INT >= 29) oldCapture?.stop() } finally {
+                try { oldSender?.stop() } finally {
+                    try { oldProjection?.stop() } finally { releaseLocks() }
+                }
+            }
+        } else releaseLocks()
     }
 
     override fun onDestroy() {

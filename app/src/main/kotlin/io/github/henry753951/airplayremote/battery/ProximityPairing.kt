@@ -7,7 +7,6 @@ package io.github.henry753951.airplayremote.battery
 object ProximityPairing {
     const val APPLE = 0x004C
     const val TYPE = 0x07
-    private const val UNKNOWN = 0xF
     /** Bytes from the type byte up to the case nibble. */
     private const val MIN_SIZE = 8
     private const val FULL_LENGTH = 0x19
@@ -85,6 +84,6 @@ object ProximityPairing {
         )
     }
 
-    /** 0 to 10 is the level in tens of percent. 0xF and other values mean "unknown". */
-    private fun level(nibble: Int): Int? = if (nibble == UNKNOWN || nibble > 10) null else nibble * 10
+    /** 0 to 10 is the level in tens of percent. 0xF and other values above 10 mean "unknown". */
+    private fun level(nibble: Int): Int? = if (nibble > 10) null else nibble * 10
 }
