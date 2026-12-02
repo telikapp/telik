@@ -1,0 +1,40 @@
+# Tasks: Battery of the iPhone and the AirPods on the Home screen
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md)
+
+Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`.
+
+## Phase 1: The pure logic
+
+- [ ] T001 [US2] Add the frame parser (plan D2). It reads the model, the three levels, the flags and the primary bud.
+  `battery/ProximityPairing.kt`
+- [ ] T002 [US2] Add unit tests on sample frames: normal and flipped buds, unknown levels, charging, AirPods Max, an
+  unknown model, a short frame and another type. `battery/ProximityPairingTest.kt` in `app/src/test`
+- [ ] T003 [US1] Add the rules: the age limit, the link state, the low limit and the pill parts (plan D1, D4).
+  `battery/BatteryRules.kt`
+- [ ] T004 [US1] Add unit tests for the rules. `battery/BatteryRulesTest.kt` in `app/src/test`
+
+## Phase 2: The Android part
+
+- [ ] T010 [US1] Read and follow the Battery Level of the iPhone after the ANCS subscriptions (plan D1).
+  `battery/IphoneBattery.kt`, `ancs/IphoneLink.kt`
+- [ ] T011 [US2] Add the scan windows (plan D3): 8 seconds at start, then 8 seconds each 60 seconds. The scan runs
+  only while the Home screen shows. `battery/AirPodsScanner.kt`, `AndroidManifest.xml`
+- [ ] T012 [US1] Add the pills next to the sleep pill (plan D4). `launcher/ui/BatteryPills.kt`,
+  `launcher/ui/HomeScreen.kt`, `launcher/LauncherActivity.kt`
+- [ ] T013 [US1] Add the switch, off by default, that asks for `BLUETOOTH_SCAN` (plan D5). `Prefs.kt`, `ui/TvScreens.kt`
+- [ ] T020 Add the strings in three languages, the changelog (English and Russian) and the README lines.
+- [ ] T021 Unit tests, release build and lint pass on the Mac.
+
+## Phase 3: Checks on the TV
+
+- [ ] T040 [US1] Check on the TV: with the iPhone linked, the iPhone pill shows the same number as the iPhone.
+- [ ] T041 [US1] Check on the TV: a change of the iPhone charge shows in 1 minute or less. At 20% or less it is red.
+- [ ] T042 [US1] Check on the TV: after the link goes, the iPhone pill goes away in 10 minutes.
+- [ ] T043 [US2] Check on the TV: open the case of AirPods Pro 3. A pill with left, right and case shows in 10 seconds
+  or less. The values match the iPhone.
+- [ ] T044 [US2] Check on the TV: the log line `BatteryScan: model=0x....` gives the numbers of AirPods Pro 3 and
+  AirPods Max. Add them to the table in `battery/ProximityPairing.kt`.
+- [ ] T045 [US2] Check on the TV: AirPods Max show one number.
+- [ ] T046 Check on the TV: open an app over the Home screen. Then `dumpsys bluetooth_manager` shows no scan of
+  Telik. The switch off removes the AirPods pills.
