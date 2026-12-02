@@ -24,6 +24,8 @@ Homebridge, server or iPhone app.
   and OK adds 30 minutes.
 - iPhone notifications at the top right over any app, through Bluetooth like an Apple Watch. Nothing to
   install on the iPhone. Calls can be answered with OK and declined with Back.
+- The battery of the iPhone and of AirPods near the TV in the Home screen top bar. A low charge shows in red.
+  Off by default.
 - A TV tile in Apple Home with power, volume and app inputs.
 - Experimental TV audio output to a HomePod.
 - A Headphones button on the home screen connects and disconnects AirPods. An optional setting connects them when the TV turns on. Needs network debugging on the TV.

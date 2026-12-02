@@ -172,6 +172,8 @@ data class HomeState(
     val previews: Map<String, List<io.github.henry753951.airplayremote.launcher.PreviewItem>> = emptyMap(),
     /** 015: the end of the sleep timer in time since the boot, or null without a timer. */
     val sleepEnd: Long? = null,
+    /** 020: the battery pills, the iPhone first. */
+    val batteries: List<io.github.henry753951.airplayremote.battery.BatteryRules.Pill> = emptyList(),
 )
 
 
@@ -360,6 +362,7 @@ internal fun HomeScreen(
                         Pill(Icons.Default.Tune, stringResource(R.string.home_entry_settings), fancy, pillFocus, iconOnly = true, onClick = onSettings)
                         Pill(Icons.Default.Home, stringResource(R.string.home_entry_home), fancy, pillFocus, iconOnly = true) { onMenu(true) }
                       }
+                        BatteryPills(state.batteries, fancy)
                         SleepPill(state.sleepEnd, fancy, focusOn, onSleep)
                         Clock(weather, fancy, weatherFocus)
                     }

@@ -130,6 +130,8 @@ object Prefs {
     val IPHONE_PRIVATE = bool("iphone_private", false)
     /** Spec 017 US4: the bundle ids of the apps that show no panel, one per line. */
     val IPHONE_APPS_OFF = str("iphone_apps_off", "") { it.length <= 8000 }
+    /** Spec 020: the battery of the iPhone and of AirPods near the TV on the Home screen. Off by default (FR-007). */
+    val BATTERY_NEARBY = bool("battery_nearby", false)
     /** Spec 006 US9: the city for the weather. Empty: the city of the time zone. */
     val WEATHER_CITY = str("weather_city", "") { it.length <= 80 && it.none(Char::isISOControl) }
 }

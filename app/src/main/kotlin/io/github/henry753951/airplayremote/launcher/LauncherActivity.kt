@@ -11,6 +11,7 @@ import android.media.tv.TvInputManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -26,6 +27,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.henry753951.airplayremote.MainActivity
 import io.github.henry753951.airplayremote.Prefs
 import io.github.henry753951.airplayremote.appSettingsIntent
+import io.github.henry753951.airplayremote.ancs.IphoneLink
+import io.github.henry753951.airplayremote.battery.AirPodsScanner
+import io.github.henry753951.airplayremote.battery.BatteryRules
+import io.github.henry753951.airplayremote.battery.BatteryStore
 import io.github.henry753951.airplayremote.get
 import io.github.henry753951.airplayremote.hasLocalNetwork
 import io.github.henry753951.airplayremote.runtime.AirPlayService
@@ -37,6 +42,9 @@ import io.github.henry753951.airplayremote.sleep.SleepTimer
 import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import io.github.henry753951.airplayremote.ui.TvHomeEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.henry753951.airplayremote.headphones.LocalShell
@@ -159,6 +167,7 @@ class LauncherActivity : ComponentActivity() {
             nowPlaying.granted.collect { state = state.copy(nowPlayingHint = !it && !prefs().getBoolean(NP_DISMISSED, false)) }
         }
         lifecycleScope.launch { SleepTimerHost.get(this@LauncherActivity).end.collect { state = state.copy(sleepEnd = it) } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { batteries() } }
         lifecycleScope.launch { store.launches.collect { launches = it; rebuild() } }
         lifecycleScope.launch { Installs.flow(this@LauncherActivity).collect { state = state.copy(installs = it) } }
         lifecycleScope.launch {
@@ -171,6 +180,21 @@ class LauncherActivity : ComponentActivity() {
         if (::telik.isInitialized) telik.bind()
         if (::nowPlaying.isInitialized) nowPlaying.start()
         syncLocalNetwork()
+        // 020 plan D3: AirPods scans only while the Home screen shows.
+        if (getSharedPreferences(Prefs.NAME, MODE_PRIVATE)[Prefs.BATTERY_NEARBY]) AirPodsScanner.start(this)
+    }
+
+    /** 020 plan D4: the battery pills. The clock removes old values. */
+    private suspend fun batteries() {
+        val on = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)[Prefs.BATTERY_NEARBY]
+        if (!on) {
+            state = state.copy(batteries = emptyList())
+            return
+        }
+        val clock = flow { while (true) { emit(Unit); delay(BATTERY_TICK_MS) } }
+        combine(BatteryStore.values, IphoneLink.state, clock) { values, link, _ ->
+            BatteryRules.pills(values, SystemClock.elapsedRealtime(), link.status == IphoneLink.Status.CONNECTED)
+        }.collect { state = state.copy(batteries = it) }
     }
 
     private fun askMissingPermissions() {
@@ -222,6 +246,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onStop() {
         if (::telik.isInitialized) telik.unbind()
         if (::nowPlaying.isInitialized) nowPlaying.stop()
+        AirPodsScanner.stop()
         super.onStop()
     }
 
@@ -471,6 +496,7 @@ class LauncherActivity : ComponentActivity() {
     private companion object {
         val PACKAGE_NAME = Regex("[A-Za-z0-9_.]+")
         const val GLASS = "glass"
+        const val BATTERY_TICK_MS = 30_000L
         const val NP_DISMISSED = "now_playing_hint_dismissed"
         const val LISTINGS_DISMISSED = "listings_hint_dismissed"
         const val LISTINGS_ASKED = "listings_asked"
