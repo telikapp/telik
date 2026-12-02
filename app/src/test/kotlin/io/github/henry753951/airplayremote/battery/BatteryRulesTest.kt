@@ -163,6 +163,7 @@ class BatteryRulesTest {
         assertEquals(BatteryRules.Family.PRO, BatteryRules.family("AirPods Pro 3"))
         assertEquals(BatteryRules.Family.AIRPODS, BatteryRules.family("airpods 4"))
         assertEquals(null, BatteryRules.family("Sony WH-1000XM5"))
+    }
 
     @Test fun compactBuds() {
         fun buds(vararg l: BatteryRules.Level) = BatteryRules.Pill(Device.BUDS, "AirPods", l.toList())
