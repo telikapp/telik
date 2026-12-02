@@ -47,18 +47,20 @@ decoding follows OpenPods and the furiousMAC continuity notes. Offsets are from 
 | 0 | Type 0x07 |
 | 1 | Length (0x19 for AirPods) |
 | 3, 4 | Model number, little endian. The log shows it as `0x2014` and so on. |
-| 5 | Status. Bit 0x20 set: the left bud is the primary bud. |
-| 6 | High nibble: the primary bud. Low nibble: the other bud. |
-| 7 | High nibble: charging flags (0x1 primary bud, 0x2 other bud, 0x4 case). Low nibble: the case. |
+| 5 | Status. Bit 0x20 set: the left bud is in the low nibble of byte 6. |
+| 6 | Low nibble: bud A. High nibble: bud B. |
+| 7 | High nibble: charging flags (0x1 bud A, 0x2 bud B, 0x4 case). Low nibble: the case. |
 
-A level is 0 to 10 (times 10%). 0xF and other values above 10 mean "unknown". When the left bud is not primary,
-left and right change places. AirPods Max have one battery in the low nibble of byte 6. Its charging flag is 0x1.
+A level is 0 to 10 (times 10%). 0xF and other values above 10 mean "unknown". When bit 0x20 is clear, left and
+right change places. AirPods Max have one battery in the place of the left bud. Its charging flag is 0x1.
 
 Known models:
 
 | Model number | Name |
 |--------------|------|
-| 0x2002, 0x200F, 0x2013 | AirPods |
+| 0x2002 | AirPods |
+| 0x200F | AirPods 2 |
+| 0x2013 | AirPods 3 |
 | 0x2019, 0x201B | AirPods 4 |
 | 0x200E | AirPods Pro |
 | 0x2014, 0x2024 | AirPods Pro 2 |
@@ -71,6 +73,8 @@ and case, and the log gives its number. The lead adds the numbers from the TV lo
 
 The scan has a filter for the Apple company id and the type 0x07, so the radio and the app see few frames. It runs
 for 8 seconds when the Home screen shows, and then for 8 seconds each 60 seconds. It stops when the Home screen goes.
+Android blocks an app that starts more than 5 scans in 30 seconds, so Telik skips a window after 4 starts in 30
+seconds.
 The mode is "balanced": in a window of 8 seconds the "low power" mode listens for about one second only. The duty is
 about 3% of the time with the Home screen open.
 

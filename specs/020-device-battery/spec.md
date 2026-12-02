@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-02
 
-**Status**: Code done on the Mac. The TV checks are open (tasks.md T040 to T046).
+**Status**: Code done, unit tests, release build and lint pass (`build.sh verify`). The TV checks are open (tasks.md T040 to
+T046).
 
 **Input**: The owner on 2026-12-02: "the charge of the iPhone in the launcher, my iPhone is always flat. Maybe also the
 charge of the AirPods: they lie near and send signals". The owner has an iPhone, AirPods Pro 3 (left, right, case) and
