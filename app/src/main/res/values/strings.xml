@@ -409,6 +409,12 @@
     <string name="setting_iphone_no_ancs_desc">The iPhone is connected, but it does not send notifications on this link. On the iPhone, turn Bluetooth off and on in Settings.</string>
     <string name="setting_iphone_private">Hide the text</string>
     <string name="setting_iphone_private_desc">Show only the app and the sender.</string>
+    <string name="home_np_iphone">iPhone · %1$s</string>
+    <string name="setting_iphone_find">Find iPhone</string>
+    <string name="setting_iphone_find_desc">The iPhone plays its last track at full volume. This needs a music or podcast app with a last track. It is not the Find My sound.</string>
+    <string name="setting_iphone_find_offline">Not connected</string>
+    <string name="setting_iphone_find_sent">Playing</string>
+    <string name="setting_iphone_find_go">Play loud</string>
     <string name="iphone_channel">iPhone notifications</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Back: %1$s</string>
