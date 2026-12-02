@@ -34,8 +34,6 @@ class RaopSender(
     private val device: AirplayDevice,
     private val listener: Listener
 ) {
-    val deviceName: String get() = device.name
-
     interface Listener {
         fun onState(state: State)
         fun onLog(message: String)
