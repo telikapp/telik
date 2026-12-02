@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Code done. Unit tests, release build and lint: see tasks.md T030. The TV check is open (T040).
+**Status**: Code done. Unit tests, release build and lint pass (`build.sh verify`). The TV check is open (tasks.md T040).
 
 **Input**: The owner on 2026-12-02: go over the whole app, simplify the code, remove dead parts and parts that waste
 work. The behavior must stay the same. This feature covers the packages `launcher`, `battery`, `sleep`, `weather` and
