@@ -27,6 +27,7 @@ Homebridge, server or iPhone app.
 - iPhone notifications at the top right over any app, through Bluetooth like an Apple Watch. Nothing to
   install on the iPhone. Calls can be answered with OK and declined with Back.
 - The battery of the iPhone and of AirPods near the TV in the Home screen top bar. A low charge shows in red.
+- The battery of headphones connected to the TV over Bluetooth, for example AirPods Max.
   Off by default.
 - The iPhone track on the Home screen when the TV plays nothing, with play, pause and next. Find iPhone plays
   the last track of the iPhone at full volume.
