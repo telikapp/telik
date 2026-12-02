@@ -340,6 +340,9 @@
     <string name="home_entry_settings">Settings</string>
     <string name="home_entry_search">Search</string>
     <string name="home_entry_input">Input</string>
+    <string name="home_notifications">Notifications</string>
+    <string name="home_notifications_hint">OK: remove · Back: close</string>
+    <string name="home_notifications_empty">No notifications</string>
     <string name="home_make_default">Make Telik the default Home screen</string>
     <string name="home_restore_old">Go back to the previous Home screen</string>
     <string name="home_restored">Telik Home is off. Open Telik from the app list to turn it on again.</string>

@@ -41,6 +41,8 @@ object IphoneNotifications : IphoneLink.Listener {
     private val panel = NotificationPanel { uid, positive -> onKey(uid, positive) }
     private var app: Context? = null
     private val close = Runnable { showNext() }
+    /** The uids that showed a panel. iOS sends some notifications again as new after a reconnect. */
+    private val shown = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
 
     fun start(context: Context) {
         val ctx = context.applicationContext
@@ -54,6 +56,8 @@ object IphoneNotifications : IphoneLink.Listener {
 
     fun stop() {
         IphoneLink.stop()
+        NotificationStore.clearIphone()
+        shown.clear()
         main.post {
             main.removeCallbacks(close)
             queue.clear()
@@ -68,19 +72,31 @@ object IphoneNotifications : IphoneLink.Listener {
         val off = IphoneRules.parseOff(prefs[Prefs.IPHONE_APPS_OFF])
         val p = IphoneRules.panel(n, apps.getString(n.app, null), off, prefs[Prefs.IPHONE_PRIVATE], actions) ?: return
         if (!apps.contains(n.app)) apps.edit { putString(n.app, p.app) }
+        if (!shown.add(n.uid)) return
+        if (shown.size > 500) shown.remove(shown.first())
         io.execute {
             // The first panel of an app shows before its icon arrives. Draw it again with the icon.
             if (lookup(ctx, apps, n.app)) main.post { if (queue.current?.bundle == n.app) refresh() }
         }
         post(ctx, p)
+        NotificationStore.addIphone(
+            StoredNotification("iphone:${p.uid}", p.uid, p.bundle, p.app, p.title, p.message, System.currentTimeMillis()),
+        )
         main.post {
             if (queue.offer(p)) showCurrent()
         }
     }
 
     override fun onRemoved(uid: Long) {
+        NotificationStore.removeIphone(uid)
         app?.getSystemService(NotificationManager::class.java)?.cancel(CHANNEL, uid.toInt())
         main.post { if (queue.remove(uid)) showNext() }
+    }
+
+    /** US5: OK on a card of the list. The negative action clears the notification on the iPhone too. */
+    fun dismiss(uid: Long) {
+        IphoneLink.action(uid, false)
+        onRemoved(uid)
     }
 
     private fun onKey(uid: Long, positive: Boolean) {
@@ -134,7 +150,7 @@ object IphoneNotifications : IphoneLink.Listener {
     private fun iconFile(ctx: Context, bundle: String) =
         File(File(ctx.filesDir, "iphone-apps"), bundle.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".png")
 
-    private fun icon(ctx: Context, bundle: String): Bitmap? =
+    fun icon(ctx: Context, bundle: String): Bitmap? =
         iconFile(ctx, bundle).takeIf { it.isFile }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
 
     /**

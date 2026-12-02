@@ -29,6 +29,11 @@ class IphoneRulesTest {
     @Test fun actionsAreKeptOnlyWhenTheEventHasThem() =
         assertTrue(IphoneRules.panel(n, null, emptySet(), private = false, actions = true)!!.hasActions)
 
+    @Test fun aClearActionAloneTakesNoKeys() {
+        val clear = n.copy(positive = "", negative = "Clear")
+        assertFalse(IphoneRules.panel(clear, null, emptySet(), private = false, actions = true)!!.hasActions)
+    }
+
     @Test fun withNoNameTheTableGivesOne() {
         assertEquals("Telegram", IphoneRules.panel(n, null, emptySet(), false, false)!!.app)
         assertEquals("Mybank", AppNames.name("com.example.mybank"))

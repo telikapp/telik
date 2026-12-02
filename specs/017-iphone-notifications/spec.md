@@ -93,7 +93,7 @@ title, the text and the time.
 
 **Acceptance Scenarios**:
 
-1. **Given** two new notifications, **When** the Home screen opens, **Then** the bell shows 2.
+1. **Given** two new notifications, **When** the Home screen opens, **Then** the bell shows 2. With no notification, the bell is not there.
 2. **Given** the list is open, **When** the user presses OK on a card, **Then** the card goes away. For an iPhone
    notification, the iPhone also removes it.
 3. **Given** the private mode is on, **When** the list opens, **Then** the cards show no text.
