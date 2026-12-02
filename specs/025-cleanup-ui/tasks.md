@@ -6,26 +6,26 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/u
 
 ## Phase 1: Dead code (plan D1)
 
-- [ ] T001 Remove `headphonesValue()` and `TelikRowIcon()`. `TvScreens.kt`
-- [ ] T002 Remove `TvHealth` and the field `TvStatus.health`. `TvScreens.kt`
-- [ ] T003 Remove the parameter `onLongClick` of `PlayerButton` and its long-press branch. `VideoControls.kt`
-- [ ] T004 Remove the 9 dead strings from the three `values*/strings.xml` files.
+- [x] T001 Remove `headphonesValue()` and `TelikRowIcon()`. `TvScreens.kt`
+- [x] T002 Remove `TvHealth` and the field `TvStatus.health`. `TvScreens.kt`
+- [x] T003 Remove the parameter `onLongClick` of `PlayerButton` and its long-press branch. `VideoControls.kt`
+- [x] T004 Remove the 9 dead strings from the three `values*/strings.xml` files.
 
 ## Phase 2: Duplicated logic (plan D2)
 
-- [ ] T010 Replace `formatClock()` with `formatVideoTime()`. `TvNowPlaying.kt`
-- [ ] T011 Replace the hand-made `ON_RESUME` observers with `LifecycleEventEffect`. `TvScreens.kt`, `SettingsScreen.kt`,
+- [x] T010 Replace `formatClock()` with `formatVideoTime()`. `TvNowPlaying.kt`
+- [x] T011 Replace the hand-made `ON_RESUME` observers with `LifecycleEventEffect`. `TvScreens.kt`, `SettingsScreen.kt`,
   `HomePodScreen.kt`
-- [ ] T012 Use `tvDevice` in place of repeated `isTv()` calls. `MainScreen.kt`
+- [x] T012 Use `tvDevice` in place of repeated `isTv()` calls. `MainScreen.kt`
 
 ## Phase 3: Waste (plan D3)
 
-- [ ] T020 Cache the gradient brushes with `drawWithCache`. `TvScreens.kt` (`telikBackdrop`), `TvNowPlaying.kt`
-- [ ] T021 Read the play position in `TvProgress` through a lambda. `TvNowPlaying.kt`
+- [x] T020 Cache the gradient brushes with `drawWithCache`. `TvScreens.kt` (`telikBackdrop`), `TvNowPlaying.kt`
+- [x] T021 Read the play position in `TvProgress` through a lambda. `TvNowPlaying.kt`
 
 ## Phase 4: Verify
 
-- [ ] T030 Unit tests, release build and lint pass (`build.sh verify`).
+- [x] T030 Unit tests, release build and lint pass (`build.sh verify`).
 
 ## Phase 5: Checks on the TV
 
