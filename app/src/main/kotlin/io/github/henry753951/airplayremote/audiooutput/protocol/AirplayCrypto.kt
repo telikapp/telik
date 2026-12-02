@@ -11,8 +11,6 @@ import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.bouncycastle.math.ec.rfc7748.X25519
-import org.bouncycastle.math.ec.rfc8032.Ed25519
 
 /**
  * AirPlay 2 / HomeKit crypto primitives.
@@ -35,16 +33,6 @@ object AirplayCrypto {
             off += p.size
         }
         return out
-    }
-
-    fun toHex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
-
-    fun fromHex(s: String): ByteArray {
-        val clean = s.replace(" ", "")
-        require(clean.length % 2 == 0)
-        return ByteArray(clean.length / 2) { i ->
-            clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
-        }
     }
 
     // ---- hashing / KDF -----------------------------------------------------
@@ -133,51 +121,6 @@ object AirplayCrypto {
                 null
             }
         }
-    }
-
-    // ---- X25519 ------------------------------------------------------------
-
-    data class X25519KeyPair(val priv: ByteArray, val pub: ByteArray)
-
-    fun x25519Generate(): X25519KeyPair {
-        val priv = ByteArray(32)
-        SecureRandom().nextBytes(priv)
-        priv[0] = (priv[0].toInt() and 248).toByte()
-        priv[31] = (priv[31].toInt() and 127).toByte()
-        priv[31] = (priv[31].toInt() or 64).toByte()
-        val pub = ByteArray(32)
-        X25519.scalarMultBase(priv, 0, pub, 0)
-        return X25519KeyPair(priv, pub)
-    }
-
-    fun x25519SharedSecret(ourPriv: ByteArray, theirPub: ByteArray): ByteArray? {
-        if (ourPriv.size != 32 || theirPub.size != 32) return null
-        val out = ByteArray(32)
-        X25519.scalarMult(ourPriv, 0, theirPub, 0, out, 0)
-        var acc = 0
-        for (b in out) acc = acc or (b.toInt() and 0xFF)
-        if (acc == 0) return null
-        return out
-    }
-
-    // ---- Ed25519 -----------------------------------------------------------
-
-    fun ed25519PublicFromSeed(seed: ByteArray): ByteArray {
-        require(seed.size == 32)
-        val pub = ByteArray(32)
-        Ed25519.generatePublicKey(seed, 0, pub, 0)
-        return pub
-    }
-
-    fun ed25519Sign(seed: ByteArray, msg: ByteArray): ByteArray {
-        // BC's rfc8032 API only exposes random private-key generation; a
-        // deterministic seed-based path is needed for HAP PIN pairing
-        // (Apple TV). HomePod transient pairing does not use Ed25519.
-        throw UnsupportedOperationException("Ed25519 sign: PIN 配对路径暂未启用")
-    }
-
-    fun ed25519Verify(pub: ByteArray, msg: ByteArray, sig: ByteArray): Boolean {
-        throw UnsupportedOperationException("Ed25519 verify: PIN 配对路径暂未启用")
     }
 
     // ---- SRP-6a 3072 / SHA-512 (HomeKit client) ----------------------------
@@ -284,16 +227,11 @@ object AirplayCrypto {
 
 object Tlv8 {
     const val METHOD = 0x00
-    const val IDENTIFIER = 0x01
     const val SALT = 0x02
     const val PUBLIC_KEY = 0x03
     const val PROOF = 0x04
-    const val ENCRYPTED_DATA = 0x05
     const val STATE = 0x06
     const val ERROR = 0x07
-    const val SIGNATURE = 0x0A
-    const val PERMISSIONS = 0x0B
-    const val NAME = 0x11
     const val FLAGS = 0x13
 
     fun encode(items: List<Pair<Int, ByteArray>>): ByteArray {
