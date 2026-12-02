@@ -2,31 +2,18 @@ package io.github.henry753951.airplayremote.platform
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
+import java.net.InetAddress
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
 object LocalNetworkAddress {
     fun get(context: Context): String? {
-        // 1. Try ConnectivityManager on API 23+
+        // 1. The link addresses of the active network
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val network = cm?.activeNetwork
-                if (network != null) {
-                    val linkProps = cm.getLinkProperties(network)
-                    if (linkProps != null) {
-                        for (linkAddr in linkProps.linkAddresses) {
-                            val addr = linkAddr.address
-                            if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                                val host = addr.hostAddress
-                                if (!host.isNullOrBlank() && host != "0.0.0.0" && host != "127.0.0.1") {
-                                    return host
-                                }
-                            }
-                        }
-                    }
-                }
+            val network = cm?.activeNetwork
+            if (network != null) {
+                cm.getLinkProperties(network)?.linkAddresses?.forEach { usable(it.address)?.let { host -> return host } }
             }
         } catch (_: Exception) {}
 
@@ -35,18 +22,17 @@ object LocalNetworkAddress {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
             for (intf in interfaces) {
                 if (intf.isLoopback || !intf.isUp) continue
-                for (addr in intf.inetAddresses) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        val host = addr.hostAddress
-                        if (!host.isNullOrBlank() && host != "0.0.0.0" && host != "127.0.0.1") {
-                            return host
-                        }
-                    }
-                }
+                for (addr in intf.inetAddresses) usable(addr)?.let { return it }
             }
         } catch (_: Exception) {}
 
         return null
     }
 
+    /** The text of a non-loopback IPv4 address, or null. */
+    private fun usable(addr: InetAddress): String? {
+        if (addr !is Inet4Address || addr.isLoopbackAddress) return null
+        val host = addr.hostAddress
+        return host?.takeIf { it.isNotBlank() && it != "0.0.0.0" && it != "127.0.0.1" }
+    }
 }
