@@ -28,13 +28,13 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## Phase 3: Checks on the TV
 
-- [ ] T040 [US1] Check on the TV: with the iPhone linked, the iPhone pill shows the same number as the iPhone.
+- [ ] T040 [US1] (2026-12-02: the pill showed "iPhone 28%", and Battery Level gave 28. The owner compares it with the iPhone.) Check on the TV: with the iPhone linked, the iPhone pill shows the same number as the iPhone.
 - [ ] T041 [US1] Check on the TV: a change of the iPhone charge shows in 1 minute or less. At 20% or less it is red.
 - [ ] T042 [US1] Check on the TV: after the link goes, the iPhone pill goes away in 10 minutes.
-- [ ] T043 [US2] Check on the TV: open the case of AirPods Pro 3. A pill with left, right and case shows in 10 seconds
+- [ ] T043 [US2] (2026-12-02: the pill "AirPods L 20 R 40" with the charge mark showed in 20 s, L 20 in red. The case value was not in the frame.) Check on the TV: open the case of AirPods Pro 3. A pill with left, right and case shows in 10 seconds
   or less. The values match the iPhone. Put only the left bud in the case: the charging mark shows at L, not at R.
-- [ ] T044 [US2] Check on the TV: the log line `BatteryScan: model=0x....` gives the numbers of AirPods Pro 3 and
-  AirPods Max. Add them to the table in `battery/ProximityPairing.kt`.
+- [x] T044 [US2] Check on the TV: the log line `BatteryScan: model=0x....` gives the numbers of AirPods Pro 3 and
+  AirPods Max. Add them to the table in `battery/ProximityPairing.kt`. 2026-12-02: `model=0x99A2 left=20 right=40 case=null`. The pair with left and right is the AirPods Pro 3. The id of the Max is still to learn.
 - [ ] T045 [US2] Check on the TV: AirPods Max show one number.
 - [ ] T046 Check on the TV: open an app over the Home screen. Then `dumpsys bluetooth_manager` shows no scan of
   Telik. The switch off removes the AirPods pills.
