@@ -27,6 +27,10 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 - [ ] T040 [US1] Check on the TV: connect AirPods Max to the TV, the pill shows the same level as the iPhone battery
   widget.
+  Result on 2026-12-02: failed on the Dahua TV. The level stays unknown (`getBatteryLevel()` gives -1). HFP audio gateway
+  and Battery Service client are off on this TV (`bluetooth.profile.hfp.ag.enabled=false`, `bas.client.enabled=false`).
+  The numbers 25, 34 and 38 in `dumpsys bluetooth_manager` are the AVRCP volume. Apple AAP over L2CAP PSM 0x1001 needs
+  root on Android 14.
 - [ ] T041 [US1] Check on the TV: disconnect the AirPods Max. The pill goes away in 5 seconds or less.
 - [ ] T042 [US2] Check on the TV: connect AirPods Pro 3 to the TV and open the case. Only one pill shows.
 - [ ] T043 Check on the TV: the log line `BatteryHeadset:` holds only numbers. It shows no name and no address.

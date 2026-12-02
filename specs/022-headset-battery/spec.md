@@ -4,8 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Code done. Unit tests, release build and lint pass (`build.sh verify`). The TV checks are open (tasks.md T040 to
-T043).
+**Status**: Code done. The level shows only on TVs with HFP. The Dahua TV has HFP off (tasks.md T040).
 
 **Input**: The owner has AirPods Max 2 (BLE model 0x202D). Their BLE frame is the short encrypted frame, so spec 020
 shows no pill. Android knows the level: `dumpsys bluetooth_manager` on the TV lists "AirPods Max ... : 25". The
