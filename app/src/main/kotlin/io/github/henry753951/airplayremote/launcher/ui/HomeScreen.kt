@@ -198,6 +198,7 @@ internal fun HomeScreen(
     onNowPlaying: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    onFindIphone: () -> Unit,
     onAllowNowPlaying: () -> Unit,
     onDismissNowPlaying: () -> Unit,
     onAllowListings: () -> Unit,
@@ -383,7 +384,7 @@ internal fun HomeScreen(
                         val np = state.nowPlaying
                         when {
                             a != null -> AttentionRow(a, fancy) { onAttention(a) }
-                            np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext)
+                            np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext, onFindIphone)
                             state.nowPlayingHint -> PermissionHint(stringResource(R.string.home_np_hint), fancy, onAllowNowPlaying, onDismissNowPlaying)
                             state.listingsHint -> PermissionHint(stringResource(R.string.home_listings_hint), fancy, onAllowListings, onDismissListings)
                             else -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
@@ -1265,7 +1266,7 @@ private const val ATTENTION_DELAY_MS = 1_500L
 @Composable
 private fun NowPlayingCard(
     np: NowPlaying, fancy: Boolean, onFocused: () -> Unit,
-    onOpen: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit,
+    onOpen: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit, onFindIphone: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1285,7 +1286,9 @@ private fun NowPlayingCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(R.string.home_np_title), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1,
+                        // 019: the iPhone media names the player app of the iPhone.
+                        np.iphoneApp?.let { stringResource(R.string.home_np_iphone, it) } ?: stringResource(R.string.home_np_title),
+                        color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1,
                     )
                     Text(
                         np.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
@@ -1303,6 +1306,8 @@ private fun NowPlayingCard(
         }
         ActionButton(stringResource(if (np.playing) R.string.home_np_pause else R.string.home_np_play), fancy, onClick = onPlayPause)
         if (np.canNext) ActionButton(stringResource(R.string.home_np_next), fancy, onClick = onNext)
+        // 019 plan D5: Find iPhone on the card of the iPhone media.
+        if (np.iphoneApp != null) ActionButton(stringResource(R.string.setting_iphone_find), fancy, onClick = onFindIphone)
     }
 }
 

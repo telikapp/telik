@@ -1129,7 +1129,20 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
                 if (state.status == io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS) "\n\n" + stringResource(R.string.setting_iphone_no_ancs_desc) else "",
         ),
         toggle(viewModel, Prefs.IPHONE_PRIVATE, R.string.setting_iphone_private, R.string.setting_iphone_private_desc),
+        findIphoneItem(),
     ) + appItems
+}
+
+/** Spec 019 plan D5: Find iPhone plays the last media of the iPhone loud. It is not the sound of Find My. */
+@Composable
+private fun findIphoneItem(): TvItem {
+    val ready by io.github.henry753951.airplayremote.ancs.IphoneMedia.ready.collectAsState()
+    var sent by remember(ready) { mutableStateOf(false) }
+    return TvItem(
+        stringResource(R.string.setting_iphone_find), stringResource(R.string.setting_iphone_find_desc),
+        value = stringResource(if (!ready) R.string.setting_iphone_find_offline else if (sent) R.string.setting_iphone_find_sent else R.string.setting_iphone_find_go),
+        onClick = { sent = io.github.henry753951.airplayremote.ancs.IphoneMedia.find() },
+    )
 }
 
 /** Spec 011: the MCP server for agents. The token and the command show only while it is on. */

@@ -79,7 +79,27 @@ data class NowPlaying(
     /** 008: the length and the position at the time of the update, in ms. */
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
-)
+    /** 019: the player app of the iPhone when the media plays on the iPhone, else null. */
+    val iphoneApp: String? = null,
+) {
+    companion object {
+        /** 019 plan D4: the media of the TV wins. With no TV media, the card shows the iPhone media. */
+        fun pick(tv: NowPlaying?, iphone: io.github.henry753951.airplayremote.ancs.Ams.Media?): NowPlaying? =
+            tv ?: iphone?.takeIf { it.showsOnHome }?.let {
+                NowPlaying(
+                    packageName = "",
+                    title = it.title,
+                    subtitle = it.artist.ifBlank { it.album },
+                    art = null,
+                    playing = it.playing,
+                    canNext = it.can(io.github.henry753951.airplayremote.ancs.Ams.CMD_NEXT),
+                    durationMs = (it.durationS * 1000).toLong(),
+                    positionMs = (it.elapsed * 1000).toLong(),
+                    iphoneApp = it.player,
+                )
+            }
+    }
+}
 
 class NowPlayingWatcher(private val context: Context) {
     private val listener = ComponentName(context, NowPlayingListener::class.java)
