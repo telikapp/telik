@@ -3,7 +3,10 @@ package io.github.henry753951.airplayremote.ancs
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -15,6 +18,8 @@ import androidx.core.content.edit
 import io.github.henry753951.airplayremote.Prefs
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.get
+import io.github.henry753951.airplayremote.launcher.NowPlayingListener
+import io.github.henry753951.airplayremote.remote.RemoteState
 import io.github.henry753951.airplayremote.remote.input.RemoteAccessibilityService
 import java.io.File
 import java.net.HttpURLConnection
@@ -30,8 +35,6 @@ import java.util.concurrent.Executors
 object IphoneNotifications : IphoneLink.Listener {
     private const val TAG = "IphoneLink"
     private const val CHANNEL = "iphone_notifications"
-    private const val SHOW_MS = 8_000L
-    private const val ACTION_MS = 30_000L
     /** The names of the apps that showed a notification, by bundle id. The settings list them (FR-005). */
     const val APPS = "iphone_apps"
 
@@ -79,14 +82,18 @@ object IphoneNotifications : IphoneLink.Listener {
         if (shown.size > 500) shown.remove(shown.first())
         io.execute {
             // The first panel of an app shows before its icon arrives. Draw it again with the icon.
-            if (lookup(ctx, apps, n.app)) main.post { if (queue.current?.bundle == n.app) refresh() }
+            if (lookup(ctx, apps, n.app)) main.post {
+                if (queue.current?.bundle == n.app) icon(ctx, n.app)?.let { panel.setIcon(it) }
+            }
         }
         post(ctx, p)
         NotificationStore.addIphone(card(p, System.currentTimeMillis()))
         // Spec 031 FR-009: a notification of the burst after the subscription goes to the list only.
         if (quiet) return
+        // Spec 031 FR-013: "List only" shows no panel, except for a call.
+        if (prefs[Prefs.IPHONE_PANEL] == IphoneRules.PANEL_LIST && !p.hasActions) return
         main.post {
-            if (queue.offer(p)) showCurrent()
+            if (queue.offer(p)) showCurrent() else refresh()
         }
     }
 
@@ -162,15 +169,36 @@ object IphoneNotifications : IphoneLink.Listener {
             if (p != null) queue.clear()
             return
         }
-        panel.show(service, p, ctx?.let { icon(it, p.bundle) })
-        main.postDelayed(close, if (p.hasActions) ACTION_MS else SHOW_MS)
+        show(service, ctx, p)
+        main.postDelayed(close, IphoneRules.showMs(p))
     }
 
     /** Draws the current panel again and keeps its time on the screen. */
     private fun refresh() {
         val p = queue.current ?: return
         val service = RemoteAccessibilityService.instance ?: return
-        panel.show(service, p, app?.let { icon(it, p.bundle) })
+        val ctx = app ?: return
+        show(service, ctx, p)
+    }
+
+    private fun show(service: RemoteAccessibilityService, ctx: Context, p: Panel) {
+        val setting = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)[Prefs.IPHONE_PANEL]
+        val mode = IphoneRules.mode(setting, video(ctx), p.hasActions)
+        panel.show(service, p, icon(ctx, p.bundle), compact = mode == IphoneRules.Mode.COMPACT, pending = queue.pending)
+    }
+
+    /**
+     * Spec 031 FR-013: a video plays. Another app is in front, and a media session plays. Without the access to the
+     * sessions, another app in front is enough.
+     */
+    private fun video(ctx: Context): Boolean {
+        val front = RemoteState.front.value ?: return false
+        if (front == ctx.packageName) return false
+        val sessions = runCatching {
+            ctx.getSystemService(MediaSessionManager::class.java)
+                .getActiveSessions(ComponentName(ctx, NowPlayingListener::class.java))
+        }.getOrNull() ?: return true
+        return sessions.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
     }
 
     /** Plan D6: the notification also goes to the notification list of the TV. */
