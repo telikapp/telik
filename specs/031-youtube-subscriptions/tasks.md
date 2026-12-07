@@ -12,6 +12,7 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [x] T007 Changelog 25 in English and Russian.
 - [x] T008 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0, 261 tests, `YouTubeSubsTest`
   8 tests, `WebRoutesTest` 5 tests.
+- [x] T011 Describe the tool and the page in `docs/MCP.md`.
 - [ ] T009 [US1] Check on the TV with an empty list: the YouTube backdrop shows Watch Next videos only (SC-001).
 - [ ] T010 [US2] Check on the TV with a list: the YouTube backdrop shows videos of the listed channels (SC-002).
 

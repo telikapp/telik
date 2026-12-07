@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -167,7 +168,7 @@ object YouTubeFeed {
         val clean = YouTubeSubs.parseInput(list.joinToString("\n"))
         prefs(app).edit { putString(KEY_CHANNELS, clean.joinToString("\n")) }
         Log.i(TAG, "list saved: ${clean.size} channels")
-        _updates.value++
+        _updates.update { it + 1 }
         scope.launch { refresh(app) }
         return clean
     }
@@ -216,7 +217,7 @@ object YouTubeFeed {
         writeCache(app, JSONObject().put("fetched", System.currentTimeMillis()).put("videos", YouTubeSubs.videosToJson(videos)))
         // Counts only: no channel names or titles in the log (FR-008).
         Log.i(TAG, "refreshed: ${ids.size}/${entries.size} channels, ${videos.size} videos, $failed failed")
-        _updates.value++
+        _updates.update { it + 1 }
     }
 
     /** The id of a handle: once from the channel page, then from the preferences (FR-004). */

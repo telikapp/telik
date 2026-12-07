@@ -98,7 +98,8 @@ class TvTools(private val context: Context, private val events: TvEvents) {
 
     private fun youtubeSubscriptions(action: String, text: String): ToolResult {
         val given = YouTubeSubs.parseInput(text)
-        if (action != "list" && action != "set" && given.isEmpty()) throw ToolError("no channel ids, links or @handles in channels")
+        // An empty set clears the list. Text with no channel in it is an error, so a typo does not clear the list.
+        if (action != "list" && given.isEmpty() && (action != "set" || text.isNotBlank())) throw ToolError("no channel ids, links or @handles in channels")
         val now = YouTubeFeed.channels(context)
         val list = when (action) {
             "list" -> null
