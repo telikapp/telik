@@ -8,5 +8,5 @@
 - [x] T006 [US3] `ShelfContent.topBar` in `launcher/ui/HomeScreen.kt` (FR-003).
 - [x] T007 Unit tests, release build and lint pass with `build.sh verify`.
 - [ ] T008 Check on the TV: install the release over the old one. The iPhone pill comes back with no manual step (SC-001). 2026-12-02: the first fix (3 fast restarts) failed. The old link stayed up without ANCS. A manual off and on after 80 s worked.
-- [x] T010 [US2] After the 3 fast drops, open the link again every 30 s for 5 minutes in `ancs/IphoneLink.kt` (FR-002).
+- [x] T010 [US2] After the 3 fast drops, open the link again every 30 s for 5 minutes in `ancs/IphoneLink.kt` (FR-002). Spec 029 FR-007 removes this code.
 - [ ] T009 Check on the TV: the focus on the weather shows the forecast while music plays (SC-002).
