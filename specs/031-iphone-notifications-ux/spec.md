@@ -73,6 +73,9 @@ shows only call panels.
   sequence that the iPhone cut at the end.
 - **FR-006**: The panel and the list show the subtitle under the title.
 - **FR-007**: A `Modified` event of a known notification updates its card, its TV post and its panel, with no new panel.
+- **FR-009**: A new notification in the burst after the subscription goes to the list only, with no panel. In the TV
+  check on 2026-12-07 at 21:20, iOS sent 3 old notifications (Wallet, Photos) in that burst with flags 16 and 48,
+  without `PreExisting`. Before this change, they showed a panel again after each reconnect.
 - **FR-008**: The log holds the uid, the app id, the flags, the lengths and the error codes only (spec 017 FR-006).
 
 ### PR 2: grouping and the compact panel (US2)

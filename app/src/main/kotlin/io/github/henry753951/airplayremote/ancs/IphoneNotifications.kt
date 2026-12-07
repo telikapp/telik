@@ -68,7 +68,7 @@ object IphoneNotifications : IphoneLink.Listener {
         }
     }
 
-    override fun onNotification(n: Ancs.Notification, actions: Boolean) {
+    override fun onNotification(n: Ancs.Notification, actions: Boolean, quiet: Boolean) {
         val ctx = app ?: return
         val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
         val apps = ctx.getSharedPreferences(APPS, Context.MODE_PRIVATE)
@@ -83,6 +83,8 @@ object IphoneNotifications : IphoneLink.Listener {
         }
         post(ctx, p)
         NotificationStore.addIphone(card(p, System.currentTimeMillis()))
+        // Spec 031 FR-009: a notification of the burst after the subscription goes to the list only.
+        if (quiet) return
         main.post {
             if (queue.offer(p)) showCurrent()
         }

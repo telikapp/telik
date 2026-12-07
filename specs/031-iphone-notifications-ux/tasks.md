@@ -11,9 +11,12 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
   `ancs/IphoneRules.kt`. Unit tests.
 - [x] T005 [US1] `onSync`, `onModified` and the cleanup of the posts in `ancs/IphoneNotifications.kt` (FR-003, FR-004,
   FR-007). The subtitle in `ancs/NotificationPanel.kt` and in the list (FR-006).
+- [x] T009 [US1] The burst after the subscription goes to the list only: `Ancs.Event.ask()` (FR-009). Unit test.
 - [x] T006 Changelog lines in English and Russian (`changelogs/25.txt`).
 - [x] T007 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0.
-- [ ] T008 [US1] Check on the TV: the US1 test (SC-001). Waits for the release 3.3.0 on the TV.
+- [ ] T008 [US1] Check on the TV: the US1 test (SC-001). 2026-12-07 at 21:20 with the dev build, a part of it: the
+  subscription gave 38 uids and `sync: present=38`. The answers came by uid, the Wallet answers had a subtitle (42
+  bytes). The check stopped there: the owner needed the TV. Still open: a notification cleared during a drop.
 
 ## PR 2: grouping and the compact panel (US2)
 

@@ -44,8 +44,11 @@ object IphoneLink {
     data class State(val status: Status, val name: String? = null)
 
     interface Listener {
-        /** A new notification. [actions]: the notification has a positive or a negative action. */
-        fun onNotification(n: Ancs.Notification, actions: Boolean)
+        /**
+         * A new notification. [actions]: the notification has a positive or a negative action. [quiet]: it goes to
+         * the list only, with no panel (spec 031 FR-009).
+         */
+        fun onNotification(n: Ancs.Notification, actions: Boolean, quiet: Boolean)
         fun onRemoved(uid: Long)
         /** Spec 031 FR-007: new attributes of a notification that came before. */
         fun onModified(n: Ancs.Notification)
@@ -398,12 +401,10 @@ object IphoneLink {
             handler.removeCallbacks(syncDone)
             handler.postDelayed(syncDone, SYNC_QUIET_MS)
         }
-        if (!e.isNew && !e.isModified) return
+        val ask = e.ask(syncing) ?: return
         val cp = ch.service.getCharacteristic(Ancs.CONTROL_POINT) ?: return
-        val actions = e.has(Ancs.FLAG_POSITIVE_ACTION) || e.has(Ancs.FLAG_NEGATIVE_ACTION)
-        val ask = Ancs.Asks.Ask(actions, modified = e.isModified)
         enqueue {
-            val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, actions), WRITE) == BluetoothStatusCodes.SUCCESS
+            val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, ask.actions), WRITE) == BluetoothStatusCodes.SUCCESS
             if (ok) asks.sent(e.uid, ask)
             ok
         }
@@ -412,8 +413,8 @@ object IphoneLink {
     private fun onData(value: ByteArray) {
         val n = reader.feed(value) ?: return
         val ask = asks.answered(n.uid) ?: return
-        Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified}")
-        if (ask.modified) listener?.onModified(n) else listener?.onNotification(n, ask.actions)
+        Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified} quiet=${ask.silent}")
+        if (ask.modified) listener?.onModified(n) else listener?.onNotification(n, ask.actions, ask.silent)
     }
 
     private fun endSync() {

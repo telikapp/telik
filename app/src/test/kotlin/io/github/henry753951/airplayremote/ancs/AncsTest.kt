@@ -153,4 +153,14 @@ class AncsTest {
         assertEquals("Д", Ancs.utf8(ru.copyOf(3)))
         assertEquals("", Ancs.utf8(ByteArray(0)))
     }
+
+    @Test fun theAskFollowsTheEvent() {
+        // Spec 031 FR-009: the TV check on 2026-12-07 got flags 16 and 48 without PreExisting in the burst.
+        val old = Ancs.parseEvent(bytes(0, 48, 0, 1, 22, 0, 0, 0))!!
+        assertEquals(Ancs.Asks.Ask(actions = true, silent = true), old.ask(syncing = true))
+        assertEquals(Ancs.Asks.Ask(actions = true, silent = false), old.ask(syncing = false))
+        assertEquals(Ancs.Asks.Ask(actions = false, modified = true), Ancs.parseEvent(bytes(1, 0, 0, 1, 1, 0, 0, 0))!!.ask(false))
+        assertNull(Ancs.parseEvent(bytes(0, Ancs.FLAG_PRE_EXISTING, 0, 1, 1, 0, 0, 0))!!.ask(true))
+        assertNull(Ancs.parseEvent(bytes(2, 0, 0, 1, 1, 0, 0, 0))!!.ask(false))
+    }
 }

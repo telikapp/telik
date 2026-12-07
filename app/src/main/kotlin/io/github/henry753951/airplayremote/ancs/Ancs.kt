@@ -47,6 +47,19 @@ object Ancs {
 
         /** Spec 031 FR-007: a change of a notification that the TV can know. */
         val isModified get() = event == EVENT_MODIFIED && !has(FLAG_SILENT)
+
+        val hasActions get() = has(FLAG_POSITIVE_ACTION) || has(FLAG_NEGATIVE_ACTION)
+
+        /**
+         * What Telik asks for this event, or null. [syncing]: the event came in the burst after the subscription. In
+         * the TV check on 2026-12-07, iOS sent some old notifications in that burst without the flag PreExisting. They
+         * go to the list only (spec 031 FR-009).
+         */
+        fun ask(syncing: Boolean): Asks.Ask? = when {
+            isModified -> Asks.Ask(hasActions, modified = true)
+            isNew -> Asks.Ask(hasActions, silent = syncing)
+            else -> null
+        }
     }
 
     /** The attributes of one notification. A missing attribute is an empty string. */
