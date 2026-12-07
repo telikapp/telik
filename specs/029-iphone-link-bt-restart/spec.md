@@ -2,7 +2,7 @@
 
 **Feature Branch**: `andrewkomkov/iphone-link-bt-restart`
 **Created**: 2026-12-07
-**Status**: In progress
+**Status**: Checked on the TV on 2026-12-07 with the dev build. Waits for the merge and a release.
 **Input**: Owner, 2026-12-07: "Телек умеет показывать уведомления, но не подключает телефон по Bluetooth". The check
 on the TV the same day: the Bluetooth stack of the TV crashed two times on 2026-12-05 at 17:48 (`SIGABRT` in
 `bt_stack_manage`, HCI timeout) and the system started it again. After that, `dumpsys bluetooth_manager` showed no GATT
@@ -47,6 +47,10 @@ Bluetooth".
 - **FR-006**: When a GATT operation is refused five times before the subscriptions passed, Telik opens a new GATT client
   on the same link, at most 3 times. The TV check on 2026-12-07 at 18:02: the first subscription got `status=133` while
   the link was encrypted, and then the client refused every operation.
+- **FR-007**: A link of the iPhone without ANCS stays up. Telik waits for Service Changed and looks again every 30 s.
+  This removes the drop and the restart of spec 017 plan D8 and spec 028 FR-002. In the TV check on 2026-12-07, iOS
+  stopped to connect after 13 drops. Then the iPhone needed Bluetooth off and on. Apple says that ANCS is not always
+  present, and that Service Changed tells when it comes.
 - **FR-004**: The log holds the adapter state and the error codes only.
 
 ## Success Criteria

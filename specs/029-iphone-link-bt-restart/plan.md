@@ -20,6 +20,9 @@ adapter state. From `NO_BLUETOOTH` there was no new try.
   the `ignored` addresses, `takeNextLink()` from `getConnectedDevices(GATT_SERVER)`, and a new client after a refused
   operation before `CONNECTED`. The refused log line has the code of the last ANCS write.
 
+- `ancs/IphoneLink.kt`: after the fast tries without ANCS, keep the link and set `NO_ANCS`. Look again every 30 s,
+  with one pending look for each client. Remove the drop and the restart (`drops`, `cancelConnection`).
+
 ## Constitution Check
 
 No new permission: `ACTION_STATE_CHANGED` needs none. The log holds only states and error codes (III). The logic has

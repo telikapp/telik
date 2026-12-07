@@ -69,12 +69,7 @@ object IphoneLink {
     private var tries = 0
     private const val MAX_TRIES = 5
     private const val RETRY_MS = 1_500L
-    /** Links dropped for a missing ANCS since the last good link. */
-    private var drops = 0
-    private const val MAX_DROPS = 3
-    private const val RESTART_MS = 3_000L
-    /** Spec 028: the slow tries after the fast drops, 30 s apart, for 5 minutes. */
-    private const val MAX_SLOW = 10
+    /** Spec 029: the look for ANCS after the fast tries, while the link stays. */
     private const val SLOW_MS = 30_000L
     /** Spec 029: tries to open the link while Bluetooth is not ready, and tries to start the advertisement. */
     private var openTries = 0
@@ -293,28 +288,18 @@ object IphoneLink {
                     Log.i(TAG, "cache refresh: ${refresh(gatt)}")
                     handler.postDelayed({ if (client == gatt) gatt.discoverServices() }, RETRY_MS)
                 } else if (client == gatt) {
-                    // iOS shows ANCS only on an encrypted link, and it encrypts a new link to a paired accessory. Drop
-                    // this link: the iPhone connects again while the TV advertises.
-                    val device = gatt.device
-                    dropClient()
-                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS + MAX_SLOW) {
-                        drops++
-                        if (drops <= MAX_DROPS) {
-                            Log.i(TAG, "no ANCS: drop the link ($drops)")
-                            server?.cancelConnection(device)
-                        }
-                        // Spec 028 US2: after an app update the system keeps the old link, and iOS shows ANCS on it only
-                        // after a while (80 s in the TV check). Open the link again: fast at first, then every 30 s.
-                        handler.postDelayed({
-                            if (on && _state.value.status == Status.NO_ANCS) {
-                                Log.i(TAG, "no ANCS: open again ($drops)")
-                                close()
-                                open()
-                            }
-                        }, if (drops <= MAX_DROPS) RESTART_MS else SLOW_MS)
-                    }
-                    // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
+                    // Spec 029: keep the link. iOS shows ANCS after it encrypts the link and then sends Service
+                    // Changed (onServiceChanged). A dropped link made iOS stop connecting in the TV check.
+                    if (tries == MAX_TRIES) Log.i(TAG, "no ANCS: wait for the iPhone")
                     _state.value = State(Status.NO_ANCS, _state.value.name)
+                    // One pending look per client: onServiceChanged also starts a discovery.
+                    handler.removeCallbacksAndMessages(gatt)
+                    handler.postDelayed({
+                        if (client == gatt) {
+                            refresh(gatt)
+                            gatt.discoverServices()
+                        }
+                    }, gatt, SLOW_MS)
                 }
                 return
             }
@@ -342,7 +327,6 @@ object IphoneLink {
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             Log.i(TAG, "subscribe: status=$status")
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.characteristic.uuid == Ancs.NOTIFICATION_SOURCE) {
-                drops = 0
                 stalls = 0
                 _state.value = State(Status.CONNECTED, _state.value.name)
             }
