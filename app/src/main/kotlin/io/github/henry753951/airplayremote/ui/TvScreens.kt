@@ -1095,6 +1095,7 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
             ),
             selected = panelMode, onPick = { viewModel.set(Prefs.IPHONE_PANEL, it) },
         ),
+        toggle(viewModel, Prefs.IPHONE_CALLS_ONLY_VIDEO, R.string.setting_iphone_calls_only, R.string.setting_iphone_calls_only_desc),
         batteryItem(viewModel),
     ) + appItems
 }

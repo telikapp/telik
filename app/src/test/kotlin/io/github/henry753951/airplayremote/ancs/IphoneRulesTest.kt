@@ -158,4 +158,43 @@ class IphoneRulesTest {
         assertEquals("two", q.next()!!.message)
         assertFalse(q.update(p(9)))
     }
+
+    @Test fun duringVideoOnlyCallsShowWhenTheOwnerAsks() {
+        assertEquals(IphoneRules.Mode.LIST, IphoneRules.mode(IphoneRules.PANEL_FULL, video = true, actions = false, callsOnly = true))
+        assertEquals(IphoneRules.Mode.FULL, IphoneRules.mode(IphoneRules.PANEL_FULL, video = false, actions = false, callsOnly = true))
+        assertEquals(IphoneRules.Mode.FULL, IphoneRules.mode(IphoneRules.PANEL_COMPACT, video = true, actions = true, callsOnly = true))
+    }
+
+    private val ok = 23
+    private val back = 4
+    private val left = 21
+
+    @Test fun okAnswersTheCall() {
+        val k = CallKeys()
+        assertEquals(CallKeys.Result.TAKE, k.on(ok, isDown = true, repeat = 0, heldMs = 0))
+        assertEquals(CallKeys.Result.POSITIVE, k.on(ok, isDown = false, repeat = 0, heldMs = 120))
+    }
+
+    @Test fun aShortBackClosesAndALongBackDeclines() {
+        val k = CallKeys(longMs = 600)
+        k.on(back, true, 0, 0)
+        assertEquals(CallKeys.Result.CLOSE, k.on(back, false, 0, 200))
+        k.on(back, true, 0, 0)
+        assertEquals(CallKeys.Result.TAKE, k.on(back, true, 1, 500))
+        assertEquals(CallKeys.Result.NEGATIVE, k.on(back, false, 0, 800))
+    }
+
+    @Test fun otherKeysGoToTheApp() {
+        val k = CallKeys()
+        assertEquals(CallKeys.Result.PASS, k.on(left, true, 0, 0))
+        assertEquals(CallKeys.Result.PASS, k.on(left, false, 0, 50))
+    }
+
+    @Test fun aKeyUpWithoutItsDownGoesToTheApp() {
+        // The key went down before the panel showed: the app has the down, so it gets the up too.
+        val k = CallKeys()
+        assertEquals(CallKeys.Result.PASS, k.on(ok, isDown = false, repeat = 0, heldMs = 100))
+        assertEquals(CallKeys.Result.PASS, k.on(back, isDown = true, repeat = 3, heldMs = 900))
+        assertEquals(CallKeys.Result.PASS, k.on(back, isDown = false, repeat = 0, heldMs = 1000))
+    }
 }

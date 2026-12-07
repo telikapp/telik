@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import android.view.KeyEvent
 import androidx.core.content.edit
 import io.github.henry753951.airplayremote.Prefs
 import io.github.henry753951.airplayremote.R
@@ -41,7 +42,9 @@ object IphoneNotifications : IphoneLink.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val queue = PanelQueue()
-    private val panel = NotificationPanel { uid, positive -> onKey(uid, positive) }
+    private val panel = NotificationPanel()
+    /** Spec 031 FR-020: the keys of a call panel. Main thread only. */
+    private val keys = CallKeys()
     private var app: Context? = null
     private val close = Runnable { showNext() }
     /** The uids that showed a panel. iOS sends some notifications again as new after a reconnect. */
@@ -68,6 +71,7 @@ object IphoneNotifications : IphoneLink.Listener {
             main.removeCallbacks(close)
             queue.clear()
             panel.hide()
+            filter(false)
         }
     }
 
@@ -88,10 +92,12 @@ object IphoneNotifications : IphoneLink.Listener {
         }
         post(ctx, p)
         NotificationStore.addIphone(card(p, System.currentTimeMillis()))
-        // Spec 031 FR-009: a notification of the burst after the subscription goes to the list only.
+        // Spec 031 FR-009, FR-021: the burst after the subscription and a silent notification go to the list only.
         if (quiet) return
-        // Spec 031 FR-013: "List only" shows no panel, except for a call.
-        if (prefs[Prefs.IPHONE_PANEL] == IphoneRules.PANEL_LIST && !p.hasActions) return
+        // Spec 031 FR-013, FR-022: "List only" and "Only calls during video" show no panel, except for a call.
+        val callsOnly = prefs[Prefs.IPHONE_CALLS_ONLY_VIDEO]
+        val mode = IphoneRules.mode(prefs[Prefs.IPHONE_PANEL], callsOnly && !p.hasActions && video(ctx), p.hasActions, callsOnly)
+        if (mode == IphoneRules.Mode.LIST) return
         main.post {
             if (queue.offer(p)) showCurrent() else refresh()
         }
@@ -147,9 +153,30 @@ object IphoneNotifications : IphoneLink.Listener {
         onRemoved(uid)
     }
 
-    private fun onKey(uid: Long, positive: Boolean) {
-        IphoneLink.action(uid, positive)
-        if (queue.current?.uid == uid) showNext()
+    /**
+     * Spec 031 FR-020: a key of the remote while a call panel shows, from the key filter of the accessibility service.
+     * Gives true when the panel takes the key. Main thread.
+     */
+    fun onKey(event: KeyEvent): Boolean {
+        val p = queue.current?.takeIf { it.hasActions } ?: return false
+        val r = keys.on(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.eventTime - event.downTime)
+        when (r) {
+            CallKeys.Result.PASS -> return false
+            CallKeys.Result.TAKE -> Unit
+            CallKeys.Result.POSITIVE, CallKeys.Result.NEGATIVE -> {
+                Log.i(TAG, "call key: positive=${r == CallKeys.Result.POSITIVE}")
+                IphoneLink.action(p.uid, r == CallKeys.Result.POSITIVE)
+                showNext()
+            }
+            CallKeys.Result.CLOSE -> showNext()
+        }
+        return true
+    }
+
+    /** The key filter is on only while a call panel shows: else the system gives no key to Telik first. */
+    private fun filter(on: Boolean) {
+        if (!on) keys.reset()
+        RemoteAccessibilityService.instance?.filterKeys(on)
     }
 
     private fun showNext() {
@@ -166,10 +193,13 @@ object IphoneNotifications : IphoneLink.Listener {
         val awake = ctx?.getSystemService(PowerManager::class.java)?.isInteractive == true
         if (p == null || service == null || !awake) {
             panel.hide()
+            filter(false)
             if (p != null) queue.clear()
             return
         }
+        if (!p.hasActions) filter(false)
         show(service, ctx, p)
+        if (p.hasActions) filter(true)
         main.postDelayed(close, IphoneRules.showMs(p))
     }
 

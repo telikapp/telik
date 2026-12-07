@@ -68,11 +68,14 @@ object IphoneRules {
 
     /**
      * The look of a panel for the "Panel" setting [setting] ("full", "compact" or "list"). During video, "compact" gives
-     * one line. A panel with actions always shows in full: it needs an answer.
+     * one line. A panel with actions always shows in full: it needs an answer. [callsOnly]: during video, only a panel
+     * with actions shows.
      */
-    fun mode(setting: String, video: Boolean, actions: Boolean): Mode = when {
+    fun mode(setting: String, video: Boolean, actions: Boolean, callsOnly: Boolean = false): Mode = when {
         actions -> Mode.FULL
         setting == PANEL_LIST -> Mode.LIST
+        // Spec 031 FR-022: "Only calls during video".
+        callsOnly && video -> Mode.LIST
         setting == PANEL_FULL -> Mode.FULL
         video -> Mode.COMPACT
         else -> Mode.FULL
@@ -180,5 +183,44 @@ class PanelQueue(private val max: Int = 3) {
             if (i < 0) break
             waiting.removeAt(i)
         }
+    }
+}
+
+/**
+ * Spec 031 FR-020: the keys of the remote while a panel with actions shows. The panel takes no focus: the accessibility
+ * service gives each key here first. OK runs the positive action, a long Back the negative one, a short Back closes the
+ * panel. The other keys go to the app on the screen.
+ */
+class CallKeys(private val longMs: Long = 600L) {
+    enum class Result { PASS, TAKE, POSITIVE, NEGATIVE, CLOSE }
+
+    /** The key that went down while the panel showed. A key up without it goes to the app. */
+    private var down = 0
+
+    fun reset() {
+        down = 0
+    }
+
+    /** [down]: true for a key down. [heldMs]: the time from the key down to this event. */
+    fun on(keyCode: Int, isDown: Boolean, repeat: Int, heldMs: Long): Result {
+        val ok = keyCode in OK
+        if (!ok && keyCode != BACK) return Result.PASS
+        if (isDown) {
+            if (repeat == 0) down = keyCode
+            return if (down == keyCode) Result.TAKE else Result.PASS
+        }
+        if (down != keyCode) return Result.PASS
+        down = 0
+        return when {
+            ok -> Result.POSITIVE
+            heldMs >= longMs -> Result.NEGATIVE
+            else -> Result.CLOSE
+        }
+    }
+
+    private companion object {
+        // KeyEvent.KEYCODE_DPAD_CENTER, KEYCODE_ENTER, KEYCODE_NUMPAD_ENTER, KEYCODE_BACK: no Android code here.
+        val OK = setOf(23, 66, 160)
+        const val BACK = 4
     }
 }

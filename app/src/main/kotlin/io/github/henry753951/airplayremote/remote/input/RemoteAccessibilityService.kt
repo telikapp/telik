@@ -32,6 +32,22 @@ open class RemoteAccessibilityService : AccessibilityService() {
             get() = instance != null
     }
 
+    /**
+     * Spec 031 FR-020: the filter of key events, on only while a call panel shows. The system then gives each key to
+     * [onKeyEvent] before the app, so the filter is off at other times.
+     */
+    fun filterKeys(on: Boolean) {
+        val info = serviceInfo ?: return
+        val flag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val next = if (on) info.flags or flag else info.flags and flag.inv()
+        if (next == info.flags) return
+        info.flags = next
+        serviceInfo = info
+    }
+
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean =
+        io.github.henry753951.airplayremote.ancs.IphoneNotifications.onKey(event)
+
     private var screenWidth = 1920
     private var screenHeight = 1080
     private var pointerX = 960f
