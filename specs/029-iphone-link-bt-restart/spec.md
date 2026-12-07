@@ -19,6 +19,16 @@ server and its ANCS advertisement again. The iPhone connects again with no step 
 bluetooth_manager` shows the GATT server of Telik and the ANCS solicitation, and the iPhone pill and the notifications
 come back.
 
+### User Story 3 - The remote of the TV does not take the place of the iPhone (Priority: P1)
+
+The BLE remote of the TV (RC-28) is bonded and links to the GATT server of Telik too. Before this fix, Telik took it
+for the iPhone: it looked for ANCS five times, dropped the link of the remote, and while the remote held the client it
+ignored the iPhone. The TV check on 2026-12-07 showed it: a link at 18:09:47 with 8 services, among them HID (`1812`),
+from `xx:8d:1b`. Now Telik leaves a device with HID and without ANCS alone and takes the next link.
+
+**Independent Test**: With the remote linked, start the feature. The log shows `not an iPhone` once, the remote keeps
+working, and the iPhone link comes.
+
 ### User Story 2 - The link opens when Bluetooth is ready late (Priority: P2)
 
 When the feature starts while Bluetooth is off or not ready, Telik tries again later instead of staying in "No
@@ -32,6 +42,11 @@ Bluetooth".
   on, at most every 60 s.
 - **FR-003**: A failed start of the advertisement tries again up to 5 times (1 s, 2 s, 3 s, 4 s). An advertisement that
   already runs and a missing chip feature get no new try.
+- **FR-005**: A linked device with the HID service and without ANCS is not an iPhone. Telik closes its client, does not
+  drop its link, ignores its address until the feature stops, and takes the next device linked to the server.
+- **FR-006**: When a GATT operation is refused five times before the subscriptions passed, Telik opens a new GATT client
+  on the same link, at most 3 times. The TV check on 2026-12-07 at 18:02: the first subscription got `status=133` while
+  the link was encrypted, and then the client refused every operation.
 - **FR-004**: The log holds the adapter state and the error codes only.
 
 ## Success Criteria

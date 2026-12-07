@@ -16,6 +16,10 @@ adapter state. From `NO_BLUETOOTH` there was no new try.
   it. `open()` posts a new try while Bluetooth is not ready. `AdvertiseCallback.onStartFailure` posts a new start.
   `close()` and `stop()` remove the pending tries.
 
+- `ancs/LinkRules.kt`: `foreign()` (HID without ANCS) and `newClient()` (at most 3 new clients). `ancs/IphoneLink.kt`:
+  the `ignored` addresses, `takeNextLink()` from `getConnectedDevices(GATT_SERVER)`, and a new client after a refused
+  operation before `CONNECTED`. The refused log line has the code of the last ANCS write.
+
 ## Constitution Check
 
 No new permission: `ACTION_STATE_CHANGED` needs none. The log holds only states and error codes (III). The logic has
