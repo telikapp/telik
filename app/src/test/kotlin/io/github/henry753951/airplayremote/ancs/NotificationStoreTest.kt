@@ -31,4 +31,21 @@ class NotificationStoreTest {
         val all = NotificationStore.merge(listOf(n("i", 1, uid = 7)), listOf(n("t", 99)))
         assertEquals(listOf("i", "t"), all.map { it.key })
     }
+
+    @Test fun syncKeepsTheCardsThatTheIphoneHas() {
+        val list = listOf(n("i1", 1, uid = 1), n("i2", 2, uid = 2), n("t", 3))
+        val (keep, removed) = NotificationStore.keep(list, setOf(2L))
+        assertEquals(listOf("i2", "t"), keep.map { it.key })
+        assertEquals(listOf(1L), removed)
+    }
+
+    @Test fun anUpdateKeepsThePlaceAndTheTime() {
+        val list = listOf(n("a", 10, uid = 1), n("b", 20, uid = 2))
+        val (next, found) = NotificationStore.update(list, n("b", 99, uid = 2).copy(text = "new"))
+        assertEquals(true, found)
+        assertEquals(listOf("a", "b"), next.map { it.key })
+        assertEquals(20L, next[1].time)
+        assertEquals("new", next[1].text)
+        assertEquals(false, NotificationStore.update(list, n("c", 1)).second)
+    }
 }

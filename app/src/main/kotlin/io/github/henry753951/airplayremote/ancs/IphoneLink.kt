@@ -47,6 +47,10 @@ object IphoneLink {
         /** A new notification. [actions]: the notification has a positive or a negative action. */
         fun onNotification(n: Ancs.Notification, actions: Boolean)
         fun onRemoved(uid: Long)
+        /** Spec 031 FR-007: new attributes of a notification that came before. */
+        fun onModified(n: Ancs.Notification)
+        /** Spec 031 FR-003: the iPhone has these uids now. The others went away while the link was down. */
+        fun onSync(uids: Set<Long>)
     }
 
     val PERMISSIONS = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
@@ -60,11 +64,22 @@ object IphoneLink {
     private var server: BluetoothGattServer? = null
     private var client: BluetoothGatt? = null
     private var on = false
-    private val reader = Ancs.AttributeReader()
+    /** Spec 031 FR-001: the asked uids. The reader takes the count of an answer by its uid. */
+    private val asks = Ancs.Asks()
+    private val reader = Ancs.AttributeReader { asks.count(it) }
+    /** Spec 031 FR-003: the uids that the iPhone has, collected from the subscription until a quiet time. */
+    private val present = mutableSetOf<Long>()
+    private var syncing = false
+    private const val SYNC_QUIET_MS = 3_000L
+    private val syncDone = Runnable {
+        if (!syncing) return@Runnable
+        syncing = false
+        Log.i(TAG, "sync: present=${present.size}")
+        listener?.onSync(present.toSet())
+        present.clear()
+    }
     private val ops = ArrayDeque<(BluetoothGatt) -> Boolean>()
     private var busy = false
-    /** The uids that asked for attributes, in order, with the number of attributes that each answer has. */
-    private val asked = ArrayDeque<Pair<Long, Boolean>>()
     /** Discoveries without ANCS on this link. iOS shows ANCS only after the link is encrypted. */
     private var tries = 0
     private const val MAX_TRIES = 5
@@ -140,7 +155,11 @@ object IphoneLink {
     fun action(uid: Long, positive: Boolean) = handler.post {
         val cp = client?.getService(Ancs.SERVICE)?.getCharacteristic(Ancs.CONTROL_POINT) ?: return@post
         val id = if (positive) Ancs.ACTION_POSITIVE else Ancs.ACTION_NEGATIVE
-        enqueue { it.writeCharacteristic(cp, Ancs.performAction(uid, id), WRITE) == BluetoothStatusCodes.SUCCESS }
+        enqueue {
+            val ok = it.writeCharacteristic(cp, Ancs.performAction(uid, id), WRITE) == BluetoothStatusCodes.SUCCESS
+            if (ok) asks.sentOther()
+            ok
+        }
     }
 
     private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -177,7 +196,8 @@ object IphoneLink {
         server?.close()
         server = null
         ops.clear()
-        asked.clear()
+        asks.clear()
+        endSync()
         busy = false
         reader.reset()
     }
@@ -248,7 +268,8 @@ object IphoneLink {
         client?.close()
         client = null
         ops.clear()
-        asked.clear()
+        asks.clear()
+        endSync()
         busy = false
         tries = 0
         reader.reset()
@@ -306,7 +327,8 @@ object IphoneLink {
             // A new list of services makes the old handles invalid: subscribe again from the start.
             tries = 0
             ops.clear()
-            asked.clear()
+            asks.clear()
+            endSync()
             busy = false
             reader.reset()
             if (gatt.device.bondState != BluetoothDevice.BOND_BONDED) _state.value = State(Status.PAIRING, _state.value.name)
@@ -329,12 +351,22 @@ object IphoneLink {
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.characteristic.uuid == Ancs.NOTIFICATION_SOURCE) {
                 stalls = 0
                 _state.value = State(Status.CONNECTED, _state.value.name)
+                // Spec 031 FR-003: iOS now sends the notifications that it has, with the flag PreExisting.
+                present.clear()
+                syncing = true
+                handler.removeCallbacks(syncDone)
+                handler.postDelayed(syncDone, SYNC_QUIET_MS)
             }
             next(gatt)
         }
 
         override fun onCharacteristicWrite(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "control point: status=$status")
+            if (ch.uuid == Ancs.CONTROL_POINT) {
+                // Spec 031 FR-002: iOS refuses the command of a notification that went away (0xA3). It sends no answer.
+                val refused = asks.written(status == BluetoothGatt.GATT_SUCCESS)
+                if (refused != null) Log.i(TAG, "control point: status=$status uid=$refused")
+                else if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "control point: status=$status")
+            }
             next(gatt)
         }
 
@@ -354,31 +386,40 @@ object IphoneLink {
 
     private fun onEvent(ch: BluetoothGattCharacteristic, value: ByteArray) {
         val e = Ancs.parseEvent(value) ?: return
-        Log.i(TAG, "event=${e.event} flags=${e.flags} category=${e.category}")
+        Log.i(TAG, "event=${e.event} flags=${e.flags} category=${e.category} uid=${e.uid}")
         if (e.event == Ancs.EVENT_REMOVED) {
+            asks.removed(e.uid)
+            present.remove(e.uid)
             listener?.onRemoved(e.uid)
             return
         }
-        if (!e.isNew) return
+        if (syncing && e.event == Ancs.EVENT_ADDED) {
+            present += e.uid
+            handler.removeCallbacks(syncDone)
+            handler.postDelayed(syncDone, SYNC_QUIET_MS)
+        }
+        if (!e.isNew && !e.isModified) return
         val cp = ch.service.getCharacteristic(Ancs.CONTROL_POINT) ?: return
         val actions = e.has(Ancs.FLAG_POSITIVE_ACTION) || e.has(Ancs.FLAG_NEGATIVE_ACTION)
+        val ask = Ancs.Asks.Ask(actions, modified = e.isModified)
         enqueue {
             val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, actions), WRITE) == BluetoothStatusCodes.SUCCESS
-            if (ok) {
-                if (asked.isEmpty()) reader.expected = Ancs.count(actions)
-                asked.addLast(e.uid to actions)
-            }
+            if (ok) asks.sent(e.uid, ask)
             ok
         }
     }
 
     private fun onData(value: ByteArray) {
         val n = reader.feed(value) ?: return
-        val first = asked.removeFirstOrNull()
-        val actions = first?.takeIf { it.first == n.uid }?.second ?: false
-        asked.firstOrNull()?.let { reader.expected = Ancs.count(it.second) }
-        Log.i(TAG, "notification: app=${n.app} title=${n.title.length} message=${n.message.length}")
-        listener?.onNotification(n, actions)
+        val ask = asks.answered(n.uid) ?: return
+        Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified}")
+        if (ask.modified) listener?.onModified(n) else listener?.onNotification(n, ask.actions)
+    }
+
+    private fun endSync() {
+        syncing = false
+        present.clear()
+        handler.removeCallbacks(syncDone)
     }
 
     /**

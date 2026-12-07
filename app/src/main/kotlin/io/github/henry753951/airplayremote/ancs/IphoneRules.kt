@@ -13,6 +13,8 @@ data class Panel(
     val negative: String = "",
     /** More notifications than the queue holds: the panel shows only this count. */
     val more: Int = 0,
+    /** Spec 031 FR-006: the subject of a mail, the sender in a group chat. */
+    val subtitle: String = "",
 ) {
     val hasActions get() = positive.isNotEmpty() || negative.isNotEmpty()
 }
@@ -29,6 +31,7 @@ object IphoneRules {
             bundle = n.app,
             app = appName ?: AppNames.name(n.app),
             title = n.title,
+            subtitle = if (private) "" else n.subtitle,
             message = if (private) "" else n.message,
             positive = if (keys) n.positive else "",
             negative = if (keys) n.negative else "",
@@ -108,6 +111,17 @@ class PanelQueue(private val max: Int = 3) {
             Panel(uid = -1, bundle = "", app = "", title = "", message = "", more = extra).also { extra = 0 }
         } else null
         return current
+    }
+
+    /** Spec 031 FR-007: new text for a panel that waits or shows. Gives true when it is on the screen. */
+    fun update(p: Panel): Boolean {
+        // The event of a change has no action flags: the panel keeps its actions.
+        fun keep(old: Panel) = p.copy(positive = old.positive, negative = old.negative)
+        val i = waiting.indexOfFirst { it.uid == p.uid }
+        if (i >= 0) waiting[i] = keep(waiting[i])
+        val c = current?.takeIf { it.uid == p.uid } ?: return false
+        current = keep(c)
+        return true
     }
 
     /** The iPhone removed [uid]. Gives true when it was on the screen. */

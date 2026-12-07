@@ -38,6 +38,28 @@ object NotificationStore {
 
     fun removeIphone(uid: Long) = _iphone.update { list -> list.filterNot { it.iphoneUid == uid } }
 
+    /** Spec 031 FR-003: keeps the iPhone cards of [uids] only. Gives the uids of the removed cards. */
+    fun keepIphone(uids: Set<Long>): List<Long> {
+        var removed = emptyList<Long>()
+        _iphone.update { list ->
+            val (keep, drop) = keep(list, uids)
+            removed = drop
+            keep
+        }
+        return removed
+    }
+
+    /** Spec 031 FR-007: new text for a card that is there. Gives false when the card is not there. */
+    fun updateIphone(n: StoredNotification): Boolean {
+        var found = false
+        _iphone.update { list ->
+            val (next, f) = update(list, n)
+            found = f
+            next
+        }
+        return found
+    }
+
     fun clearIphone() { _iphone.value = emptyList() }
 
     fun setTv(list: List<StoredNotification>) { _tv.value = list.sortedByDescending { it.time }.take(MAX) }
@@ -47,6 +69,19 @@ object NotificationStore {
     /** The newest first, the same key only once, at most [MAX]. */
     fun add(list: List<StoredNotification>, n: StoredNotification): List<StoredNotification> =
         (listOf(n) + list.filterNot { it.key == n.key }).take(MAX)
+
+    /** The cards of [list] whose uid is in [uids], and the uids of the other ones. */
+    fun keep(list: List<StoredNotification>, uids: Set<Long>): Pair<List<StoredNotification>, List<Long>> {
+        val (keep, drop) = list.partition { it.iphoneUid == null || it.iphoneUid in uids }
+        return keep to drop.mapNotNull { it.iphoneUid }
+    }
+
+    /** [list] with the card of the key of [n] replaced by [n] at the same place and with the same time. */
+    fun update(list: List<StoredNotification>, n: StoredNotification): Pair<List<StoredNotification>, Boolean> {
+        val i = list.indexOfFirst { it.key == n.key }
+        if (i < 0) return list to false
+        return list.toMutableList().apply { this[i] = n.copy(time = list[i].time) } to true
+    }
 
     /** The iPhone cards first, then the cards of the TV. */
     fun merge(iphone: List<StoredNotification>, tv: List<StoredNotification>) = iphone + tv

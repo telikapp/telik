@@ -90,4 +90,22 @@ class IphoneRulesTest {
         assertTrue(q.remove(1))
         assertNull(q.next())
     }
+
+    @Test fun thePrivateModeHidesTheSubtitle() {
+        val mail = n.copy(subtitle = "Счёт")
+        assertEquals("Счёт", IphoneRules.panel(mail, null, emptySet(), private = false, actions = false)!!.subtitle)
+        assertEquals("", IphoneRules.panel(mail, null, emptySet(), private = true, actions = false)!!.subtitle)
+    }
+
+    @Test fun anUpdateChangesTheTextAndKeepsTheActions() {
+        val q = PanelQueue()
+        q.offer(p(1, actions = true))
+        q.offer(p(2))
+        assertTrue(q.update(p(1).copy(message = "new")))
+        assertEquals("new", q.current!!.message)
+        assertTrue(q.current!!.hasActions)
+        assertFalse(q.update(p(2).copy(message = "two")))
+        assertEquals("two", q.next()!!.message)
+        assertFalse(q.update(p(9)))
+    }
 }
