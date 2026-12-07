@@ -8,3 +8,4 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [x] T004 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0, `BatteryRulesTest` 24 tests.
 - [ ] T005 [US1] Check on the TV: start the screensaver with the iPhone linked. The line shows the iPhone level
   (SC-001).
+- [x] T006 Release 3.3.0: version 24, tag `v3.3.0`.
