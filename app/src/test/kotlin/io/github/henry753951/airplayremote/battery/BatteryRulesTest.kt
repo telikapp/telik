@@ -177,4 +177,23 @@ class BatteryRulesTest {
         val phone = BatteryRules.Pill(Device.IPHONE, "iPhone", listOf(BatteryRules.Level(Part.LEVEL, 61, false)))
         assertEquals(phone.levels, BatteryRules.compact(phone))
     }
+
+    private fun label(l: Level) = when (l.part) {
+        Part.LEFT -> "L ${l.percent}"
+        Part.RIGHT -> "R ${l.percent}"
+        Part.CASE -> "case ${l.percent}"
+        Part.LEVEL -> "${l.percent}%"
+    }
+
+    @Test fun screensaverLineHasEachPill() {
+        val pills = listOf(
+            BatteryRules.Pill(Device.IPHONE, "iPhone", listOf(Level(Part.LEVEL, 42, false))),
+            BatteryRules.Pill(Device.BUDS, "AirPods Pro", listOf(Level(Part.LEFT, 15, false), Level(Part.RIGHT, 60, true))),
+        )
+        val s = BatteryRules.segments(pills, ::label)
+        assertEquals("iPhone 42%   AirPods Pro L 15 R 60 \u26A1", s.joinToString("") { it.text })
+        assertEquals(listOf(false, false, false, true, false), s.map { it.low })
+    }
+
+    @Test fun screensaverLineIsEmptyWithNoPills() = assertTrue(BatteryRules.segments(emptyList(), ::label).isEmpty())
 }

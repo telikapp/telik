@@ -370,7 +370,7 @@
     <string name="setting_iphone_private">隱藏內文</string>
     <string name="setting_iphone_private_desc">只顯示 App 與寄件者。</string>
     <string name="setting_battery">附近 Apple 裝置的電量</string>
-    <string name="setting_battery_desc">在主畫面顯示 iPhone、電視附近 AirPods 與已連接電視的耳機的電量。iPhone 需要開啟上方的通知。</string>
+    <string name="setting_battery_desc">在主畫面與螢幕保護程式顯示 iPhone、電視附近 AirPods 與已連接電視的耳機的電量。iPhone 需要開啟上方的通知。</string>
     <string name="battery_left">左 %1$d</string>
     <string name="battery_right">右 %1$d</string>
     <string name="battery_case">盒 %1$d</string>

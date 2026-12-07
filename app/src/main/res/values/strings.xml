@@ -402,7 +402,7 @@
     <string name="setting_iphone_private">Hide the text</string>
     <string name="setting_iphone_private_desc">Show only the app and the sender.</string>
     <string name="setting_battery">Battery of nearby Apple devices</string>
-    <string name="setting_battery_desc">Show the charge of the iPhone and of AirPods near the TV, and of headphones connected to the TV, on the Home screen. The iPhone needs the notifications above.</string>
+    <string name="setting_battery_desc">Show the charge of the iPhone and of AirPods near the TV, and of headphones connected to the TV, on the Home screen and on the screensaver. The iPhone needs the notifications above.</string>
     <string name="battery_left">L %1$d</string>
     <string name="battery_right">R %1$d</string>
     <string name="battery_case">case %1$d</string>
