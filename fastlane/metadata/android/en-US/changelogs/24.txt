@@ -4,3 +4,4 @@ The Home screen has no HDMI and Home buttons in the top bar. Their actions moved
 iPhone notifications at the top right of the TV over Bluetooth, with no app on the iPhone. Off by default.
 Battery of the iPhone and of AirPods near the TV on the Home screen. Low charge in red. Off by default.
 Battery of headphones connected to the TV over Bluetooth, on TVs with the hands-free profile.
+The iPhone link comes back by itself after Bluetooth of the TV restarts.

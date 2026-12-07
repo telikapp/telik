@@ -2,6 +2,7 @@ package io.github.henry753951.airplayremote.ancs
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -15,7 +16,10 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
@@ -72,6 +76,12 @@ object IphoneLink {
     /** Spec 028: the slow tries after the fast drops, 30 s apart, for 5 minutes. */
     private const val MAX_SLOW = 10
     private const val SLOW_MS = 30_000L
+    /** Spec 029: tries to open the link while Bluetooth is not ready, and tries to start the advertisement. */
+    private var openTries = 0
+    private var advertiseTries = 0
+    private var receiver: BroadcastReceiver? = null
+    private val reopen = Runnable { if (on) { close(); open() } }
+    private val readvertise = Runnable { if (on && server != null) advertise(true) }
 
     fun hasPermissions(context: Context) =
         PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -83,14 +93,45 @@ object IphoneLink {
             listener = l
             if (on) return@post
             on = true
+            listen(ctx)
             open()
         }
     }
 
     fun stop() = handler.post {
         on = false
+        app?.let { ctx -> receiver?.let { runCatching { ctx.unregisterReceiver(it) } } }
+        receiver = null
+        handler.removeCallbacks(reopen)
         close()
         _state.value = State(Status.OFF)
+    }
+
+    private fun listen(ctx: Context) {
+        if (receiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val adapterState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                Log.i(TAG, "adapter: state=$adapterState")
+                if (!on) return
+                when (LinkRules.onAdapter(adapterState)) {
+                    LinkRules.Step.OPEN -> {
+                        openTries = 0
+                        handler.removeCallbacks(reopen)
+                        close()
+                        open()
+                    }
+                    LinkRules.Step.CLOSE -> {
+                        handler.removeCallbacks(reopen)
+                        close()
+                        _state.value = State(Status.NO_BLUETOOTH)
+                    }
+                    LinkRules.Step.NONE -> Unit
+                }
+            }
+        }
+        ctx.registerReceiver(r, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+        receiver = r
     }
 
     /** Runs the positive or the negative action of [uid] on the iPhone. */
@@ -112,8 +153,13 @@ object IphoneLink {
         val adapter = bm?.adapter
         if (adapter == null || !adapter.isEnabled || adapter.bluetoothLeAdvertiser == null) {
             _state.value = State(Status.NO_BLUETOOTH)
+            // The adapter can be on before the advertiser is ready, and then no broadcast comes.
+            handler.removeCallbacks(reopen)
+            handler.postDelayed(reopen, LinkRules.openDelayMs(++openTries))
             return
         }
+        openTries = 0
+        advertiseTries = 0
         server = bm.openGattServer(ctx, serverCallback)
         advertise(true)
         _state.value = State(Status.WAITING, adapter.name)
@@ -121,6 +167,7 @@ object IphoneLink {
     }
 
     private fun close() {
+        handler.removeCallbacks(readvertise)
         advertise(false)
         client?.close()
         client = null
@@ -151,8 +198,16 @@ object IphoneLink {
     }
 
     private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+            handler.post { advertiseTries = 0 }
+        }
+
         override fun onStartFailure(errorCode: Int) {
-            Log.w(TAG, "advertising failed: $errorCode")
+            handler.post {
+                val wait = LinkRules.advertiseRetryMs(errorCode, ++advertiseTries)
+                Log.w(TAG, "advertising failed: $errorCode try=$advertiseTries retry=${wait != null}")
+                if (wait != null) handler.postDelayed(readvertise, wait)
+            }
         }
     }
 
