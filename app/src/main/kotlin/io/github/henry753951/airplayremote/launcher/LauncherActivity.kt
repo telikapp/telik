@@ -69,6 +69,7 @@ class LauncherActivity : ComponentActivity() {
     private var launches: List<Launch> = emptyList()
     private var watchNext: List<WatchNextItem> = emptyList()
     private var previewItems: List<PreviewItem> = emptyList()
+    private var subscriptionVideos: List<YtVideo> = emptyList()
     private lateinit var nowPlaying: NowPlayingWatcher
 
     // FR-019: the Home screen asks for what MainActivity asked for before, and starts AirPlay.
@@ -181,6 +182,13 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch { SleepTimerHost.get(this@LauncherActivity).end.collect { state = state.copy(sleepEnd = it) } }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { batteries() } }
         lifecycleScope.launch { store.launches.collect { launches = it; rebuild() } }
+        // Spec 031: the cached videos of the subscriptions, read again after each refresh.
+        lifecycleScope.launch {
+            YouTubeFeed.updates.collect {
+                val videos = withContext(Dispatchers.IO) { YouTubeFeed.videos(applicationContext) }
+                if (videos != subscriptionVideos) { subscriptionVideos = videos; rebuild() }
+            }
+        }
         lifecycleScope.launch { Installs.flow(this@LauncherActivity).collect { state = state.copy(installs = it) } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { telik.status.collect { state = state.copy(telik = it) } }
@@ -289,6 +297,7 @@ class LauncherActivity : ComponentActivity() {
 
     /** Reads Watch Next and the preview programs off the main thread. The rows change only when the lists change. */
     private fun readListings() {
+        YouTubeFeed.refreshIfStale(applicationContext)
         lifecycleScope.launch {
             val (items, previews) = withContext(Dispatchers.IO) {
                 ContinueWatching.read(applicationContext) to AppPreviews.read(applicationContext)
@@ -325,7 +334,8 @@ class LauncherActivity : ComponentActivity() {
         state = state.copy(
             continueWatching = ContinueWatching.pick(watchNext, installed),
             previews = AppPreviews.withWatchNext(
-                AppPreviews.pick(previewItems, installed),
+                // Spec 031: YouTube gets the subscription videos, else its Watch Next, never its regional channels.
+                YouTubeSubs.shelf(AppPreviews.pick(previewItems, installed), subscriptionVideos, installed),
                 // The shelf takes all items of its app. The common row limit applies only to the row.
                 ContinueWatching.pick(watchNext, installed, limit = Int.MAX_VALUE),
             ),

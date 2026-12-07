@@ -1,0 +1,1 @@
+The YouTube tile shows new videos of your subscriptions, not the regional picks of the YouTube app. Set the channels with an AI agent or on the page /youtube of the agent server. With no list it shows Continue watching.

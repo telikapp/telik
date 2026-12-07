@@ -30,6 +30,8 @@ import io.github.henry753951.airplayremote.headphones.ShellResult
 import io.github.henry753951.airplayremote.launcher.AppRepository
 import io.github.henry753951.airplayremote.launcher.NowPlayingListener
 import io.github.henry753951.airplayremote.launcher.TvListings
+import io.github.henry753951.airplayremote.launcher.YouTubeFeed
+import io.github.henry753951.airplayremote.launcher.YouTubeSubs
 import io.github.henry753951.airplayremote.remote.input.RemoteAccessibilityService
 import io.github.henry753951.airplayremote.sleep.SleepTimerHost
 import org.json.JSONObject
@@ -81,12 +83,39 @@ class TvTools(private val context: Context, private val events: TvEvents) {
                 "seconds?" to "integer:skip by, minus to go back", "package?" to "string:session, default the active one"), action = true) { a -> media(a) },
         McpTool("tv_rows", "TV Provider rows of apps: watch_next, preview (home channels' programs) or channels, with the intent uri for open.",
             listOf("kind?" to "enum(watch_next|preview|channels):default watch_next", "package?" to "string", "max?" to "integer:default 20")) { a -> tvRows(a.strOrNull("kind") ?: "watch_next", a.strOrNull("package"), a.intOrNull("max") ?: 20) },
+        McpTool("youtube_subscriptions", "Channels whose new videos the YouTube tile shows. No action: list. Feeds refresh after a change.",
+            listOf("action?" to "enum(list|set|add|remove):default list",
+                "channels?" to "string:channel ids UC…, links, @handles or Takeout subscriptions.csv rows; one per line or comma separated"),
+            action = true) { a -> youtubeSubscriptions(a.strOrNull("action") ?: "list", a.strOrNull("channels").orEmpty()) },
         powerTool(SleepTimerHost.get(context), ::power),
         McpTool("recipe", "Tested steps for an app (YouTube, KinoPub, Apple TV): find and play content, pause, seek, now playing.",
             listOf("package?" to "string:no package: list")) { a -> ToolResult(Recipes.text(a.strOrNull("package"))) },
         McpTool("debug", "adb data of the TV for debug: activity, window, media or logcat of a package. Needs network debugging.",
             listOf("kind" to "enum(activity|window|media|logcat)", "package?" to "string:for logcat", "lines?" to "integer:logcat lines, default 100")) { a -> debug(a.str("kind"), a.strOrNull("package"), (a.intOrNull("lines") ?: 100).coerceIn(10, 500)) },
     )
+
+    // ---- YouTube subscriptions (spec 031) ----
+
+    private fun youtubeSubscriptions(action: String, text: String): ToolResult {
+        val given = YouTubeSubs.parseInput(text)
+        if (action != "list" && action != "set" && given.isEmpty()) throw ToolError("no channel ids, links or @handles in channels")
+        val now = YouTubeFeed.channels(context)
+        val list = when (action) {
+            "list" -> null
+            "set" -> given
+            "add" -> now + given
+            "remove" -> given.map { it.lowercase() }.toSet().let { drop -> now.filter { it.lowercase() !in drop } }
+            else -> throw ToolError("unknown action: $action")
+        }
+        list?.let { YouTubeFeed.setChannels(context, it) }
+        val st = YouTubeFeed.status(context)
+        val head = buildString {
+            append("${st.channels.size} channels, ${st.resolved} with a known id, ${st.videos} cached videos")
+            if (st.fetchedMillis > 0) append(", last refresh ${(System.currentTimeMillis() - st.fetchedMillis) / 60_000} min ago")
+            if (list != null && st.channels.isNotEmpty()) append(". Refresh started: list again in a minute to see the videos")
+        }
+        return ToolResult((listOf(head) + st.channels).joinToString("\n"))
+    }
 
     fun release() {
         last = null

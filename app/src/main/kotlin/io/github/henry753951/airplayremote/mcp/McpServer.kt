@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import io.github.henry753951.airplayremote.launcher.YouTubeFeed
+import io.github.henry753951.airplayremote.launcher.YouTubeSubs
 import io.github.henry753951.airplayremote.shortcuts.ShortcutApi
 import java.net.ServerSocket
 import java.net.Socket
@@ -117,12 +119,21 @@ class McpServer(private val context: Context) {
         }
 
         @Synchronized
-        private fun web(context: Context): WebRoutes = webRoutes ?: WebRoutes(oauth(context), setupCode) { token ->
+        private fun web(context: Context): WebRoutes = webRoutes ?: run {
             val app = context.applicationContext
-            io.github.henry753951.airplayremote.cloud.CloudToken.set(app, token).also { ok ->
-                if (ok) io.github.henry753951.airplayremote.cloud.CloudTunnel.sync(app)
-            }
+            WebRoutes(oauth(context), setupCode, saveToken = { token ->
+                io.github.henry753951.airplayremote.cloud.CloudToken.set(app, token).also { ok ->
+                    if (ok) io.github.henry753951.airplayremote.cloud.CloudTunnel.sync(app)
+                }
+            }, youtube = youtubeStore(app))
         }.also { webRoutes = it }
+
+        /** Spec 031: the page `/youtube` edits the same list as the MCP tool. */
+        private fun youtubeStore(app: Context) = object : SubscriptionStore {
+            override fun list() = YouTubeFeed.channels(app)
+            override fun save(text: String) = YouTubeFeed.setChannels(app, YouTubeSubs.parseInput(text))
+            override fun summary() = YouTubeFeed.status(app).let { "${it.channels.size} channels, ${it.videos} cached videos." }
+        }
 
         /** Called by the accessibility service for each event. Costs nothing while the server is off. */
         fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
