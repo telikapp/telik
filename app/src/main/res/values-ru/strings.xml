@@ -402,7 +402,7 @@
     <string name="setting_iphone_private">Скрывать текст</string>
     <string name="setting_iphone_private_desc">Показывать только приложение и отправителя.</string>
     <string name="setting_battery">Заряд Apple-устройств рядом</string>
-    <string name="setting_battery_desc">Показывать на главном экране заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
+    <string name="setting_battery_desc">Показывать на главном экране и на заставке заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
     <string name="battery_left">Л %1$d</string>
     <string name="battery_right">П %1$d</string>
     <string name="battery_case">кейс %1$d</string>

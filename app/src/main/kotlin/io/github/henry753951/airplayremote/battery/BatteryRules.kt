@@ -141,5 +141,16 @@ object BatteryRules {
         }
     }
 
+    /** Spec 030: one part of the screensaver line. A low part shows in red. */
+    data class Segment(val text: String, val low: Boolean)
+
+    /** Spec 030: the pills as one line, the same levels as the top bar. [label] gives the text of a level. */
+    fun segments(pills: List<Pill>, label: (Level) -> String): List<Segment> = buildList {
+        pills.forEachIndexed { i, pill ->
+            add(Segment((if (i > 0) "   " else "") + pill.name, false))
+            compact(pill).forEach { add(Segment(" " + label(it) + if (it.charging) " \u26A1" else "", it.low)) }
+        }
+    }
+
     private fun fresh(at: Long, now: Long) = now - at <= MAX_AGE_MS
 }
