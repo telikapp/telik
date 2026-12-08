@@ -30,7 +30,8 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [x] T012 [US2] The mode and the video check in `ancs/IphoneNotifications.kt`. The "Panel" setting (FR-013).
 - [x] T013 Changelog lines, strings in three languages.
 - [x] T014 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0.
-- [ ] T015 [US2] Check on the TV: the US2 test (SC-002).
+- [x] T015 [US2] Check on the TV: the US2 test (SC-002). 2026-12-08: 4 bot messages of one chat on Home gave one
+  full panel "4 new". During a YouTube video, 3 messages gave one line "3 new", gone after 10 s. The video played on.
 
 ## PR 3: calls and quiet notifications (US3, US4)
 
