@@ -6,6 +6,15 @@ import org.json.JSONObject
 /** One HTTP answer. */
 data class WebResponse(val status: Int, val body: String?, val type: String = "application/json", val headers: Map<String, String> = emptyMap())
 
+/** The subscription list of spec 031 for the page `/youtube`. */
+interface SubscriptionStore {
+    fun list(): List<String>
+    /** Saves the channels found in [text] and gives the saved list. */
+    fun save(text: String): List<String>
+    /** One line about the cached videos. */
+    fun summary(): String
+}
+
 /**
  * The web paths of spec 012 next to `/mcp`: the OAuth metadata and endpoints for claude.ai, and the local setup
  * page for the tunnel token. Gives null for other paths. Pure, with unit tests.
@@ -13,6 +22,7 @@ data class WebResponse(val status: Int, val body: String?, val type: String = "a
 class WebRoutes(
     private val oauth: OAuthServer,
     private val setup: SetupCode,
+    private val youtube: SubscriptionStore? = null,
     private val saveToken: (String) -> Boolean,
 ) {
     /** [remote]: the request came through the tunnel. [base]: `https://host` or `http://host:port`. */
@@ -26,6 +36,7 @@ class WebRoutes(
         r.path == "/authorize/wait" -> get(r) { wait(r.params()["id"].orEmpty()) }
         r.path == "/token" -> post(r) { oauth.token(r.form()).let { (s, j) -> json(s, j, mapOf("Pragma" to "no-cache")) } }
         r.path == "/setup" -> if (remote) WebResponse(404, null) else setupPage(r)
+        r.path == "/youtube" -> if (remote || youtube == null) WebResponse(404, null) else youtubePage(r, youtube, base)
         else -> null
     }
 
@@ -64,6 +75,29 @@ class WebRoutes(
             html(400, page("Telik", "<p>This is not a Cloudflare tunnel token. Open the QR code on the TV again.</p>"))
         }
     }
+
+    /** Spec 031 FR-007: one screen with the list. A save must come from this page: the Origin is the TV itself. */
+    private fun youtubePage(r: McpHttp.Request, store: SubscriptionStore, base: String): WebResponse = when (r.method) {
+        "GET" -> html(200, youtubeForm(store.list(), store.summary(), null))
+        "POST" -> if (r.header("origin") != base) {
+            html(403, page("Telik", "<p>Open this page on the TV address and save there.</p>"))
+        } else {
+            val saved = store.save(r.form()["channels"].orEmpty())
+            html(200, youtubeForm(saved, store.summary(), "Saved ${saved.size} channels. The TV reads their feeds now."))
+        }
+        else -> WebResponse(405, null)
+    }
+
+    private fun youtubeForm(list: List<String>, summary: String, note: String?) = page("Telik: YouTube subscriptions", """
+        <p>The YouTube tile shows new videos of these channels. One per line: a channel link, an <code>@handle</code>,
+        a <code>UC…</code> id, or the lines of <code>subscriptions.csv</code> from Google Takeout. An empty list shows
+        Continue watching.</p>
+        ${note?.let { "<p><b>${esc(it)}</b></p>" }.orEmpty()}
+        <p>${esc(summary)}</p>
+        <form method="post" action="/youtube">
+          <textarea name="channels" rows="14" autocomplete="off" spellcheck="false">${esc(list.joinToString("\n"))}</textarea>
+          <button type="submit">Save</button>
+        </form>""")
 
     private fun html(status: Int, body: String) = WebResponse(status, body, "text/html; charset=utf-8",
         mapOf("Content-Security-Policy" to "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'",
