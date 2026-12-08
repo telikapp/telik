@@ -25,12 +25,13 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## PR 2: grouping and the compact panel (US2)
 
-- [ ] T010 [US2] Merge by app and title, `showMs`, "+N" in `ancs/IphoneRules.kt` (FR-010 to FR-012). Unit tests.
-- [ ] T011 [US2] The one-line layout, "+N", the icon in place in `ancs/NotificationPanel.kt` (FR-013, FR-014).
-- [ ] T012 [US2] The mode and the video check in `ancs/IphoneNotifications.kt`. The "Panel" setting (FR-013).
-- [ ] T013 Changelog lines, strings in three languages.
-- [ ] T014 Unit tests, release build and lint pass with `build.sh verify`.
-- [ ] T015 [US2] Check on the TV: the US2 test (SC-002).
+- [x] T010 [US2] Merge by app and title, `showMs`, "+N" in `ancs/IphoneRules.kt` (FR-010 to FR-012). Unit tests.
+- [x] T011 [US2] The one-line layout, "+N", the icon in place in `ancs/NotificationPanel.kt` (FR-013, FR-014).
+- [x] T012 [US2] The mode and the video check in `ancs/IphoneNotifications.kt`. The "Panel" setting (FR-013).
+- [x] T013 Changelog lines, strings in three languages.
+- [x] T014 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0.
+- [x] T015 [US2] Check on the TV: the US2 test (SC-002). 2026-12-08: 4 bot messages of one chat on Home gave one
+  full panel "4 new". During a YouTube video, 3 messages gave one line "3 new", gone after 10 s. The video played on.
 
 ## PR 3: calls and quiet notifications (US3, US4)
 

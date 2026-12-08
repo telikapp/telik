@@ -369,6 +369,11 @@
     <string name="setting_iphone_no_ancs_desc">iPhone 已連線，但這條連線不傳送通知。請在 iPhone 的「設定」中關閉再開啟藍牙。</string>
     <string name="setting_iphone_private">隱藏內文</string>
     <string name="setting_iphone_private_desc">只顯示 App 與寄件者。</string>
+    <string name="setting_iphone_panel">橫幅</string>
+    <string name="setting_iphone_panel_desc">新通知的顯示方式。來電一律完整顯示。</string>
+    <string name="setting_iphone_panel_full">完整</string>
+    <string name="setting_iphone_panel_compact">播放影片時單行</string>
+    <string name="setting_iphone_panel_list">僅列表</string>
     <string name="setting_battery">附近 Apple 裝置的電量</string>
     <string name="setting_battery_desc">在主畫面與螢幕保護程式顯示 iPhone、電視附近 AirPods 與已連接電視的耳機的電量。iPhone 需要開啟上方的通知。</string>
     <string name="battery_left">左 %1$d</string>
@@ -379,8 +384,8 @@
     <string name="iphone_channel">iPhone 通知</string>
     <string name="iphone_key_ok">OK：%1$s</string>
     <string name="iphone_key_back">返回：%1$s</string>
-    <plurals name="iphone_more">
-        <item quantity="other">還有 %d 則通知</item>
+    <plurals name="iphone_new">
+        <item quantity="other">%d 則新通知</item>
     </plurals>
     <string name="setting_mcp_token">代理程式權杖</string>
     <string name="setting_mcp_command">在電腦上執行：%1$s</string>

@@ -66,12 +66,62 @@ class IphoneRulesTest {
         assertNull(q.next())
     }
 
-    @Test fun moreThanThreeWaitingBecomeOneCount() {
+    @Test fun moreThanThreeWaitingDropTheOldest() {
+        // Spec 031 FR-012: the oldest that waits goes to the list only. No panel "N more".
         val q = PanelQueue(max = 3)
         (1L..6L).forEach { q.offer(p(it)) }
-        assertEquals(listOf(2L, 3L, 4L), List(3) { q.next()!!.uid })
-        assertEquals(2, q.next()!!.more)
+        assertEquals(3, q.pending)
+        assertEquals(listOf(4L, 5L, 6L), List(3) { q.next()!!.uid })
         assertNull(q.next())
+    }
+
+    @Test fun aCallInTheQueueIsNotDropped() {
+        val q = PanelQueue(max = 1)
+        q.offer(p(1))
+        q.offer(p(2, actions = true))
+        q.offer(p(3))
+        q.offer(p(4))
+        assertEquals(2L, q.current!!.uid)
+        assertEquals(listOf(4L), List(q.pending) { q.next()!!.uid })
+    }
+
+    @Test fun messagesOfTheChatOnTheScreenUpdateThePanel() {
+        // Spec 031 FR-010.
+        val q = PanelQueue()
+        val chat = { uid: Long, text: String -> Panel(uid, "tg", "Telegram", "Маша", text) }
+        assertTrue(q.offer(chat(1, "a")))
+        assertTrue(q.offer(chat(2, "b")))
+        assertTrue(q.offer(chat(3, "c")))
+        assertEquals(3, q.current!!.count)
+        assertEquals("c", q.current!!.message)
+        assertEquals(3L, q.current!!.uid)
+        assertEquals(0, q.pending)
+    }
+
+    @Test fun messagesOfAWaitingChatJoinItsPanel() {
+        val q = PanelQueue()
+        q.offer(Panel(1, "tg", "Telegram", "Маша", "a"))
+        assertFalse(q.offer(Panel(2, "tg", "Telegram", "Петя", "b")))
+        assertFalse(q.offer(Panel(3, "tg", "Telegram", "Петя", "c")))
+        assertEquals(1, q.pending)
+        val next = q.next()!!
+        assertEquals(2, next.count)
+        assertEquals("c", next.message)
+    }
+
+    @Test fun theShowTimeGrowsWithTheText() {
+        assertEquals(5_000L, IphoneRules.showMs(Panel(1, "b", "A", "t", "short")))
+        assertEquals(7_000L, IphoneRules.showMs(Panel(1, "b", "A", "", "x".repeat(150))))
+        assertEquals(10_000L, IphoneRules.showMs(Panel(1, "b", "A", "", "x".repeat(2000))))
+        assertEquals(30_000L, IphoneRules.showMs(p(1, actions = true)))
+    }
+
+    @Test fun theModeFollowsTheSettingAndTheVideo() {
+        assertEquals(IphoneRules.Mode.COMPACT, IphoneRules.mode(IphoneRules.PANEL_COMPACT, video = true, actions = false))
+        assertEquals(IphoneRules.Mode.FULL, IphoneRules.mode(IphoneRules.PANEL_COMPACT, video = false, actions = false))
+        assertEquals(IphoneRules.Mode.FULL, IphoneRules.mode(IphoneRules.PANEL_FULL, video = true, actions = false))
+        assertEquals(IphoneRules.Mode.LIST, IphoneRules.mode(IphoneRules.PANEL_LIST, video = false, actions = false))
+        assertEquals(IphoneRules.Mode.FULL, IphoneRules.mode(IphoneRules.PANEL_LIST, video = true, actions = true))
     }
 
     @Test fun aCallGoesFirstAndTheOldPanelWaits() {

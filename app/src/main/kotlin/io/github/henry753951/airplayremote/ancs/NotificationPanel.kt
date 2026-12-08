@@ -27,12 +27,27 @@ import io.github.henry753951.airplayremote.R
  * Main thread only.
  */
 internal class NotificationPanel(private val onAction: (uid: Long, positive: Boolean) -> Unit) {
-    private class Shown(val service: AccessibilityService, val root: View)
+    private class Shown(val service: AccessibilityService, val root: Root, val focusable: Boolean, val compact: Boolean)
     private var shown: Shown? = null
 
-    fun show(service: AccessibilityService, p: Panel, icon: Bitmap?) {
+    /**
+     * Shows [p]. [compact]: one line over a video (spec 031 FR-013). [pending]: the panels that wait, shown as "+N".
+     * A panel of the same kind changes in its window, with no new window (no flicker).
+     */
+    fun show(service: AccessibilityService, p: Panel, icon: Bitmap?, compact: Boolean, pending: Int) {
+        val s = shown
+        if (s != null && s.service === service && s.focusable == p.hasActions && s.compact == compact) {
+            s.root.bind(p, icon, pending)
+            return
+        }
         hide()
-        shown = add(service, p, icon)
+        val root = Root(service, compact).apply { bind(p, icon, pending) }
+        shown = add(service, root, p.hasActions, compact)
+    }
+
+    /** Spec 031 FR-014: the icon that came after the panel, in place of the letter. */
+    fun setIcon(icon: Bitmap) {
+        shown?.root?.setIcon(icon)
     }
 
     fun hide() {
@@ -41,46 +56,11 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
         runCatching { s.service.getSystemService(WindowManager::class.java).removeViewImmediate(s.root) }
     }
 
-    private fun add(service: AccessibilityService, p: Panel, icon: Bitmap?): Shown? {
-        val px = { dp: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, service.resources.displayMetrics).toInt() }
-        fun text(sp: Float, color: Long, lines: Int, bold: Boolean = false) = TextView(service).apply {
-            setTextColor(color.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-            maxLines = lines
-            ellipsize = TextUtils.TruncateAt.END
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-        }
-        val body = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
-        if (p.more > 0) {
-            body.addView(text(14f, 0xFFFFFFFF, 1, bold = true).apply {
-                text = service.resources.getQuantityString(R.plurals.iphone_more, p.more, p.more)
-            })
-        } else {
-            // Spec 021: the tvOS banner. The app name is small gray capitals.
-            body.addView(text(11f, 0x99FFFFFF, 1, bold = true).apply { text = p.app.uppercase(); letterSpacing = 0.04f })
-            if (p.title.isNotEmpty()) body.addView(text(14f, 0xFFFFFFFF, 1, bold = true).apply { text = p.title })
-            if (p.subtitle.isNotEmpty()) body.addView(text(13f, 0xFFFFFFFF, 1).apply { text = p.subtitle })
-            if (p.message.isNotEmpty()) body.addView(text(13f, 0xD9FFFFFF, 3).apply { text = p.message; setLineSpacing(0f, 1.1f) })
-            if (p.hasActions) {
-                val hint = listOfNotNull(
-                    p.positive.takeIf { it.isNotEmpty() }?.let { service.getString(R.string.iphone_key_ok, it) },
-                    p.negative.takeIf { it.isNotEmpty() }?.let { service.getString(R.string.iphone_key_back, it) },
-                ).joinToString("  ·  ")
-                body.addView(text(12f, 0x99FFFFFF, 1).apply { text = hint; setPadding(0, px(6f), 0, 0) })
-            }
-        }
-        val badge = if (p.more > 0) null else iconView(service, p, icon, px(36f))
-        val root = Root(service, p).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(px(14f), px(12f), px(18f), px(12f))
-            background = GradientDrawable().apply { cornerRadius = px(20f).toFloat(); setColor(0xF21C1C1E.toInt()) }
-            if (badge != null) addView(badge, LinearLayout.LayoutParams(px(36f), px(36f)).apply { marginEnd = px(12f) })
-            addView(body, LinearLayout.LayoutParams(px(300f), LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
+    private fun add(service: AccessibilityService, root: Root, focusable: Boolean, compact: Boolean): Shown? {
+        val px = { dp: Float -> px(service, dp) }
         var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
         // Plan D6: a panel without actions leaves the remote to the video app.
-        if (!p.hasActions) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (!focusable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -89,14 +69,17 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = px(28f)
-            y = px(24f)
+            x = px(if (compact) 20f else 28f)
+            y = px(if (compact) 16f else 24f)
         }
         return runCatching { service.getSystemService(WindowManager::class.java).addView(root, params) }.fold(
-            onSuccess = { Shown(service, root) },
+            onSuccess = { Shown(service, root, focusable, compact) },
             onFailure = { Log.w("IphoneLink", "panel failed: ${it.javaClass.simpleName}"); null },
         )
     }
+
+    private fun px(context: Context, dp: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, context.resources.displayMetrics).toInt()
 
     /** The app icon, or the first letter of the app name on a colored circle. */
     private fun iconView(context: Context, p: Panel, icon: Bitmap?, size: Int): View {
@@ -121,20 +104,90 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
         }
     }
 
-    private inner class Root(context: Context, private val p: Panel) : LinearLayout(context) {
+    /** The content of the panel. [bind] fills it again for a new or an updated panel. */
+    private inner class Root(context: Context, private val compact: Boolean) : LinearLayout(context) {
+        private var p: Panel? = null
         private var down = 0
+        private var backRegistered = false
+        private val iconBox = FrameLayout(context)
+        private val body = LinearLayout(context).apply { orientation = VERTICAL }
+        private val size = px(context, if (compact) 24f else 36f)
+
+        init {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = px(context, if (compact) 14f else 20f).toFloat()
+                setColor(0xF21C1C1E.toInt())
+            }
+            if (compact) setPadding(px(context, 10f), px(context, 6f), px(context, 14f), px(context, 6f))
+            else setPadding(px(context, 14f), px(context, 12f), px(context, 18f), px(context, 12f))
+            addView(iconBox, LayoutParams(size, size).apply { marginEnd = px(context, if (compact) 10f else 12f) })
+            addView(body, LayoutParams(px(context, if (compact) 420f else 300f), LayoutParams.WRAP_CONTENT))
+        }
+
+        fun setIcon(icon: Bitmap) {
+            val p = p ?: return
+            iconBox.removeAllViews()
+            iconBox.addView(iconView(context, p, icon, size), FrameLayout.LayoutParams(size, size))
+        }
+
+        fun bind(p: Panel, icon: Bitmap?, pending: Int) {
+            this.p = p
+            iconBox.removeAllViews()
+            iconBox.addView(iconView(context, p, icon, size), FrameLayout.LayoutParams(size, size))
+            body.removeAllViews()
+            val res = context.resources
+            fun text(sp: Float, color: Long, lines: Int, bold: Boolean = false) = TextView(context).apply {
+                setTextColor(color.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+                maxLines = lines
+                ellipsize = TextUtils.TruncateAt.END
+                if (bold) typeface = Typeface.DEFAULT_BOLD
+            }
+            val more = if (pending > 0) "  +$pending" else ""
+            val count = if (p.count > 1) res.getQuantityString(R.plurals.iphone_new, p.count, p.count) else null
+            if (compact) {
+                // Spec 031 FR-013: one line over a video. The app and the count in gray, then the title and the text.
+                val head = listOfNotNull(p.app, count).joinToString(" · ")
+                val main = listOf(p.title, p.message).filter { it.isNotEmpty() }.joinToString(": ")
+                body.addView(text(13f, 0xFFFFFFFF, 1).apply {
+                    text = android.text.SpannableStringBuilder().apply {
+                        append(head, android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), 0)
+                        if (main.isNotEmpty()) append("  ").append(main)
+                        if (more.isNotEmpty()) append(more, android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), 0)
+                    }
+                })
+                return
+            }
+            // Spec 021: the tvOS banner. The app name is small gray capitals. Spec 031: the count and "+N" next to it.
+            val head = (listOfNotNull(p.app.uppercase(), count?.uppercase()).joinToString(" · ")) + more
+            body.addView(text(11f, 0x99FFFFFF, 1, bold = true).apply { text = head; letterSpacing = 0.04f })
+            if (p.title.isNotEmpty()) body.addView(text(14f, 0xFFFFFFFF, 1, bold = true).apply { text = p.title })
+            if (p.subtitle.isNotEmpty()) body.addView(text(13f, 0xFFFFFFFF, 1).apply { text = p.subtitle })
+            if (p.message.isNotEmpty()) body.addView(text(13f, 0xD9FFFFFF, 3).apply { text = p.message; setLineSpacing(0f, 1.1f) })
+            if (p.hasActions) {
+                val hint = listOfNotNull(
+                    p.positive.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.iphone_key_ok, it) },
+                    p.negative.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.iphone_key_back, it) },
+                ).joinToString("  ·  ")
+                body.addView(text(12f, 0x99FFFFFF, 1).apply { text = hint; setPadding(0, px(context, 6f), 0, 0) })
+            }
+        }
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
-            if (p.hasActions) {
+            if (p?.hasActions == true && !backRegistered) {
+                backRegistered = true
                 findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-                    onAction(p.uid, false)
+                    p?.let { onAction(it.uid, false) }
                 }
             }
         }
 
         /** Acts on the key up, as the sleep timer warning does. */
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            val p = p ?: return super.dispatchKeyEvent(event)
             val positive = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> true
                 KeyEvent.KEYCODE_BACK -> false

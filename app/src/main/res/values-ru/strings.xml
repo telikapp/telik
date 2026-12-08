@@ -401,6 +401,11 @@
     <string name="setting_iphone_no_ancs_desc">iPhone подключён, но по этой связи не присылает уведомления. Выключите и включите Bluetooth на iPhone в «Настройках».</string>
     <string name="setting_iphone_private">Скрывать текст</string>
     <string name="setting_iphone_private_desc">Показывать только приложение и отправителя.</string>
+    <string name="setting_iphone_panel">Панель</string>
+    <string name="setting_iphone_panel_desc">Как показывать новое уведомление. Звонки всегда показываются полностью.</string>
+    <string name="setting_iphone_panel_full">Полная</string>
+    <string name="setting_iphone_panel_compact">Одна строка во время видео</string>
+    <string name="setting_iphone_panel_list">Только список</string>
     <string name="setting_battery">Заряд Apple-устройств рядом</string>
     <string name="setting_battery_desc">Показывать на главном экране и на заставке заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
     <string name="battery_left">Л %1$d</string>
@@ -411,11 +416,11 @@
     <string name="iphone_channel">Уведомления iPhone</string>
     <string name="iphone_key_ok">OK: %1$s</string>
     <string name="iphone_key_back">Назад: %1$s</string>
-    <plurals name="iphone_more">
-        <item quantity="one">Ещё %d уведомление</item>
-        <item quantity="few">Ещё %d уведомления</item>
-        <item quantity="many">Ещё %d уведомлений</item>
-        <item quantity="other">Ещё %d уведомления</item>
+    <plurals name="iphone_new">
+        <item quantity="one">%d новое</item>
+        <item quantity="few">%d новых</item>
+        <item quantity="many">%d новых</item>
+        <item quantity="other">%d новых</item>
     </plurals>
     <string name="setting_mcp_token">Токен агента</string>
     <string name="setting_mcp_command">На компьютере выполните: %1$s</string>
