@@ -1,1 +1,6 @@
+iPhone notifications that you clear on the iPhone also go away on the TV, also after the link was down.
+iPhone notifications no longer get lost or take the text of another notification. Longer text in Russian, the subject of a mail, edited messages.
+Messages of one chat update one iPhone panel. During video the panel takes one line. The Panel setting also has Full and List only.
+An iPhone call panel no longer takes the remote: OK answers, hold Back to decline, Back hides the panel. Other keys work in the video.
+Silent iPhone notifications go to the list with no panel. New setting: only calls during video.
 The YouTube tile shows new videos of your subscriptions, not the regional picks of the YouTube app. Set the channels with an AI agent or on the page /youtube of the agent server. With no list it shows Continue watching.

@@ -401,6 +401,13 @@
     <string name="setting_iphone_no_ancs_desc">The iPhone is connected, but it does not send notifications on this link. On the iPhone, turn Bluetooth off and on in Settings.</string>
     <string name="setting_iphone_private">Hide the text</string>
     <string name="setting_iphone_private_desc">Show only the app and the sender.</string>
+    <string name="setting_iphone_panel">Panel</string>
+    <string name="setting_iphone_panel_desc">How a new notification shows. Calls always show in full.</string>
+    <string name="setting_iphone_panel_full">Full</string>
+    <string name="setting_iphone_panel_compact">One line during video</string>
+    <string name="setting_iphone_panel_list">List only</string>
+    <string name="setting_iphone_calls_only">Only calls during video</string>
+    <string name="setting_iphone_calls_only_desc">During video, show a panel only for a call. Other notifications go to the list.</string>
     <string name="setting_battery">Battery of nearby Apple devices</string>
     <string name="setting_battery_desc">Show the charge of the iPhone and of AirPods near the TV, and of headphones connected to the TV, on the Home screen and on the screensaver. The iPhone needs the notifications above.</string>
     <string name="battery_left">L %1$d</string>
@@ -410,10 +417,11 @@
     <string name="battery_charging">Charging</string>
     <string name="iphone_channel">iPhone notifications</string>
     <string name="iphone_key_ok">OK: %1$s</string>
-    <string name="iphone_key_back">Back: %1$s</string>
-    <plurals name="iphone_more">
-        <item quantity="one">%d more notification</item>
-        <item quantity="other">%d more notifications</item>
+    <string name="iphone_key_back">Hold Back: %1$s</string>
+    <string name="iphone_key_hide">Back: hide</string>
+    <plurals name="iphone_new">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
     </plurals>
     <string name="setting_mcp_token">Agent token</string>
     <string name="setting_mcp_command">On the computer, run: %1$s</string>

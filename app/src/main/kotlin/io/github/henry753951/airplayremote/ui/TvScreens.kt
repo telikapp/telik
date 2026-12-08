@@ -459,6 +459,10 @@ private fun TvRemoteGuide(viewModel: MainViewModel, onBack: () -> Unit, go: (TvP
 
 // ---- settings building blocks ----
 
+// Crossfade keeps the index of the old target during the fade. A toggle that hides rows (iPhone off) can make
+// that index point past the end of the new list.
+internal fun tvDescription(items: List<TvItem>, i: Int): String = items.getOrNull(i)?.description.orEmpty()
+
 internal class TvItem(
     val title: String,
     val description: String,
@@ -508,7 +512,7 @@ private fun TvSettingsList(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
                 Crossfade(targetState = current, animationSpec = tween(140), label = "desc") { i ->
                     Text(
-                        items[i].description, color = TvMuted, fontSize = 17.sp, lineHeight = 26.sp,
+                        tvDescription(items, i), color = TvMuted, fontSize = 17.sp, lineHeight = 26.sp,
                         maxLines = 8, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1060,6 +1064,7 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
     val apps = remember { ctx.getSharedPreferences(io.github.henry753951.airplayremote.ancs.IphoneNotifications.APPS, android.content.Context.MODE_PRIVATE) }
     val offText by viewModel.pref(Prefs.IPHONE_APPS_OFF).collectAsState()
     val off = io.github.henry753951.airplayremote.ancs.IphoneRules.parseOff(offText)
+    val panelMode by viewModel.pref(Prefs.IPHONE_PANEL).collectAsState()
     val appItems = apps.all.filter { (k, v) -> !k.contains('#') && v is String }
         .map { (k, v) -> k to (v as String) }
         .sortedBy { it.second.lowercase() }
@@ -1081,6 +1086,16 @@ private fun iphoneItems(viewModel: MainViewModel): List<TvItem> {
                 if (state.status == io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS) "\n\n" + stringResource(R.string.setting_iphone_no_ancs_desc) else "",
         ),
         toggle(viewModel, Prefs.IPHONE_PRIVATE, R.string.setting_iphone_private, R.string.setting_iphone_private_desc),
+        TvItem(
+            stringResource(R.string.setting_iphone_panel), stringResource(R.string.setting_iphone_panel_desc),
+            choices = listOf(
+                io.github.henry753951.airplayremote.ancs.IphoneRules.PANEL_FULL to stringResource(R.string.setting_iphone_panel_full),
+                io.github.henry753951.airplayremote.ancs.IphoneRules.PANEL_COMPACT to stringResource(R.string.setting_iphone_panel_compact),
+                io.github.henry753951.airplayremote.ancs.IphoneRules.PANEL_LIST to stringResource(R.string.setting_iphone_panel_list),
+            ),
+            selected = panelMode, onPick = { viewModel.set(Prefs.IPHONE_PANEL, it) },
+        ),
+        toggle(viewModel, Prefs.IPHONE_CALLS_ONLY_VIDEO, R.string.setting_iphone_calls_only, R.string.setting_iphone_calls_only_desc),
         batteryItem(viewModel),
     ) + appItems
 }
