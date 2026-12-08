@@ -45,6 +45,9 @@ object Ancs {
         /** A new notification that should show: not silent and not there before the link. */
         val isNew get() = event == EVENT_ADDED && !has(FLAG_SILENT) && !has(FLAG_PRE_EXISTING)
 
+        /** Spec 031 FR-021: a new silent notification: for the list, with no panel. */
+        val isSilentNew get() = event == EVENT_ADDED && has(FLAG_SILENT) && !has(FLAG_PRE_EXISTING)
+
         /** Spec 031 FR-007: a change of a notification that the TV can know. */
         val isModified get() = event == EVENT_MODIFIED && !has(FLAG_SILENT)
 
@@ -58,6 +61,7 @@ object Ancs {
         fun ask(syncing: Boolean): Asks.Ask? = when {
             isModified -> Asks.Ask(hasActions, modified = true)
             isNew -> Asks.Ask(hasActions, silent = syncing)
+            isSilentNew -> Asks.Ask(hasActions, silent = true)
             else -> null
         }
     }

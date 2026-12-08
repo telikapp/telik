@@ -32,8 +32,10 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## PR 3: calls and quiet notifications
 
-- `res/xml/accessibility_service_config.xml`: `flagRequestFilterKeyEvents` and `canRequestFilterKeyEvents`.
-- `remote/input/RemoteAccessibilityService.kt`: `onKeyEvent` asks `IphoneNotifications.onKey(event)` first.
+- `res/xml/accessibility_service_config.xml`: `canRequestFilterKeyEvents`.
+- `remote/input/RemoteAccessibilityService.kt`: `filterKeys(on)` sets `FLAG_REQUEST_FILTER_KEY_EVENTS` only while a
+  call panel shows. Thus the keys do not go through Telik at other times. `onKeyEvent` asks
+  `IphoneNotifications.onKey(event)`.
 - `ancs/IphoneRules.kt`: `CallKeys`, the pure key rule (OK, long Back, short Back, other keys).
 - `ancs/NotificationPanel.kt`: the window of a call panel is not focusable, and it has no back callback.
 - `ancs/IphoneLink.kt`: silent `Added` events are asked too, with a silent flag.

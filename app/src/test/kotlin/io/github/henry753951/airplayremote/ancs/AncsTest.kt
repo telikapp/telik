@@ -162,5 +162,18 @@ class AncsTest {
         assertEquals(Ancs.Asks.Ask(actions = false, modified = true), Ancs.parseEvent(bytes(1, 0, 0, 1, 1, 0, 0, 0))!!.ask(false))
         assertNull(Ancs.parseEvent(bytes(0, Ancs.FLAG_PRE_EXISTING, 0, 1, 1, 0, 0, 0))!!.ask(true))
         assertNull(Ancs.parseEvent(bytes(2, 0, 0, 1, 1, 0, 0, 0))!!.ask(false))
+        assertEquals(Ancs.Asks.Ask(actions = false, silent = true), Ancs.parseEvent(bytes(0, Ancs.FLAG_SILENT, 0, 1, 1, 0, 0, 0))!!.ask(false))
+    }
+
+    @Test fun aNewSilentNotificationIsForTheList() {
+        val silent = Ancs.parseEvent(bytes(0, Ancs.FLAG_SILENT, 0, 1, 1, 0, 0, 0))!!
+        assertTrue(silent.isSilentNew)
+        assertFalse(silent.isNew)
+        assertFalse(Ancs.parseEvent(bytes(0, Ancs.FLAG_SILENT or Ancs.FLAG_PRE_EXISTING, 0, 1, 1, 0, 0, 0))!!.isSilentNew)
+    }
+
+    @Test fun aSilentChangeIsNotModified() {
+        assertTrue(Ancs.parseEvent(bytes(Ancs.EVENT_MODIFIED, 0, 0, 1, 1, 0, 0, 0))!!.isModified)
+        assertFalse(Ancs.parseEvent(bytes(Ancs.EVENT_MODIFIED, Ancs.FLAG_SILENT, 0, 1, 1, 0, 0, 0))!!.isModified)
     }
 }

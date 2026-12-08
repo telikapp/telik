@@ -10,7 +10,6 @@ import android.text.TextUtils
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -18,16 +17,15 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.window.OnBackInvokedDispatcher
 import io.github.henry753951.airplayremote.R
 
 /**
  * The panel of one iPhone notification at the top right (spec 017 plan D6). A window of the accessibility service, so
- * it needs no permission. A panel without actions takes no keys. A panel with actions takes OK and Back.
+ * it needs no permission. The panel takes no keys: the keys of a call panel come through [IphoneNotifications.onKey].
  * Main thread only.
  */
-internal class NotificationPanel(private val onAction: (uid: Long, positive: Boolean) -> Unit) {
-    private class Shown(val service: AccessibilityService, val root: Root, val focusable: Boolean, val compact: Boolean)
+internal class NotificationPanel {
+    private class Shown(val service: AccessibilityService, val root: Root, val compact: Boolean)
     private var shown: Shown? = null
 
     /**
@@ -36,13 +34,13 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
      */
     fun show(service: AccessibilityService, p: Panel, icon: Bitmap?, compact: Boolean, pending: Int) {
         val s = shown
-        if (s != null && s.service === service && s.focusable == p.hasActions && s.compact == compact) {
+        if (s != null && s.service === service && s.compact == compact) {
             s.root.bind(p, icon, pending)
             return
         }
         hide()
         val root = Root(service, compact).apply { bind(p, icon, pending) }
-        shown = add(service, root, p.hasActions, compact)
+        shown = add(service, root, compact)
     }
 
     /** Spec 031 FR-014: the icon that came after the panel, in place of the letter. */
@@ -56,11 +54,11 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
         runCatching { s.service.getSystemService(WindowManager::class.java).removeViewImmediate(s.root) }
     }
 
-    private fun add(service: AccessibilityService, root: Root, focusable: Boolean, compact: Boolean): Shown? {
+    private fun add(service: AccessibilityService, root: Root, compact: Boolean): Shown? {
         val px = { dp: Float -> px(service, dp) }
-        var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-        // Plan D6: a panel without actions leaves the remote to the video app.
-        if (!focusable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        // Spec 031 FR-020: no panel takes the focus. The keys of a call panel come from the key filter of the service.
+        val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -73,7 +71,7 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
             y = px(if (compact) 16f else 24f)
         }
         return runCatching { service.getSystemService(WindowManager::class.java).addView(root, params) }.fold(
-            onSuccess = { Shown(service, root, focusable, compact) },
+            onSuccess = { Shown(service, root, compact) },
             onFailure = { Log.w("IphoneLink", "panel failed: ${it.javaClass.simpleName}"); null },
         )
     }
@@ -107,8 +105,6 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
     /** The content of the panel. [bind] fills it again for a new or an updated panel. */
     private inner class Root(context: Context, private val compact: Boolean) : LinearLayout(context) {
         private var p: Panel? = null
-        private var down = 0
-        private var backRegistered = false
         private val iconBox = FrameLayout(context)
         private val body = LinearLayout(context).apply { orientation = VERTICAL }
         private val size = px(context, if (compact) 24f else 36f)
@@ -170,37 +166,10 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
                 val hint = listOfNotNull(
                     p.positive.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.iphone_key_ok, it) },
                     p.negative.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.iphone_key_back, it) },
+                    context.getString(R.string.iphone_key_hide),
                 ).joinToString("  ·  ")
                 body.addView(text(12f, 0x99FFFFFF, 1).apply { text = hint; setPadding(0, px(context, 6f), 0, 0) })
             }
-        }
-
-        override fun onAttachedToWindow() {
-            super.onAttachedToWindow()
-            if (p?.hasActions == true && !backRegistered) {
-                backRegistered = true
-                findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-                    p?.let { onAction(it.uid, false) }
-                }
-            }
-        }
-
-        /** Acts on the key up, as the sleep timer warning does. */
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            val p = p ?: return super.dispatchKeyEvent(event)
-            val positive = when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> true
-                KeyEvent.KEYCODE_BACK -> false
-                else -> return super.dispatchKeyEvent(event)
-            }
-            if (event.action == KeyEvent.ACTION_DOWN) {
-                if (event.repeatCount == 0) down = event.keyCode
-            } else if (event.action == KeyEvent.ACTION_UP) {
-                val full = down == event.keyCode && !event.isCanceled
-                down = 0
-                if (full) onAction(p.uid, positive)
-            }
-            return true
         }
 
         /** Telik reads this event as "the Telik app is in front", as in the sleep timer warning. */

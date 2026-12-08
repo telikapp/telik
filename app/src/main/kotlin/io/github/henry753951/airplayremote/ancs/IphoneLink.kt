@@ -46,7 +46,8 @@ object IphoneLink {
     interface Listener {
         /**
          * A new notification. [actions]: the notification has a positive or a negative action. [quiet]: it goes to
-         * the list only, with no panel (spec 031 FR-009).
+         * the list only, with no panel: the burst after the subscription (spec 031 FR-009) or a silent notification
+         * (FR-021).
          */
         fun onNotification(n: Ancs.Notification, actions: Boolean, quiet: Boolean)
         fun onRemoved(uid: Long)

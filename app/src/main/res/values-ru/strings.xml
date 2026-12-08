@@ -406,6 +406,8 @@
     <string name="setting_iphone_panel_full">Полная</string>
     <string name="setting_iphone_panel_compact">Одна строка во время видео</string>
     <string name="setting_iphone_panel_list">Только список</string>
+    <string name="setting_iphone_calls_only">Во время видео только звонки</string>
+    <string name="setting_iphone_calls_only_desc">Во время видео панель показывается только для звонка. Остальные уведомления попадают в список.</string>
     <string name="setting_battery">Заряд Apple-устройств рядом</string>
     <string name="setting_battery_desc">Показывать на главном экране и на заставке заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
     <string name="battery_left">Л %1$d</string>
@@ -415,7 +417,8 @@
     <string name="battery_charging">Заряжается</string>
     <string name="iphone_channel">Уведомления iPhone</string>
     <string name="iphone_key_ok">OK: %1$s</string>
-    <string name="iphone_key_back">Назад: %1$s</string>
+    <string name="iphone_key_back">Удерживать Назад: %1$s</string>
+    <string name="iphone_key_hide">Назад: скрыть</string>
     <plurals name="iphone_new">
         <item quantity="one">%d новое</item>
         <item quantity="few">%d новых</item>

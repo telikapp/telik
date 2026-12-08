@@ -35,11 +35,16 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 
 ## PR 3: calls and quiet notifications (US3, US4)
 
-- [ ] T020 [US3] `CallKeys` in `ancs/IphoneRules.kt` (FR-020). Unit tests.
-- [ ] T021 [US3] The key filter of the accessibility service and the panel without focus (FR-020).
-- [ ] T022 [US4] Silent notifications to the list only (FR-021). "Only calls during video" (FR-022). Unit tests.
-- [ ] T023 Changelog lines, strings in three languages.
-- [ ] T024 Unit tests, release build and lint pass with `build.sh verify`.
+- [x] T020 [US3] `CallKeys` in `ancs/IphoneRules.kt` (FR-020). Unit tests.
+- [x] T021 [US3] The key filter of the accessibility service and the panel without focus (FR-020).
+- [x] T022 [US4] Silent notifications to the list only (FR-021). "Only calls during video" (FR-022). Unit tests.
+- [x] T023 Changelog lines, strings in three languages.
+- [x] T024 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0.
 - [ ] T025 [US3] Check on the TV: the US3 test (SC-003).
 - [ ] T026 [US4] Check on the TV: a silent notification and "Only calls during video". Note the flags that iOS gives
-  under a Focus.
+  under a Focus. 2026-12-08: "Only calls during video" on, a message during a video: no panel, a card in the list.
+  A Telegram message with `disable_notification` came with flags 16 only: ANCS sees it as a usual one. Still open: a
+  notification under a Focus.
+- [x] T027 [US3] Check on the TV: the accessibility service of Telik stays on after the update. The update adds the
+  capability `canRequestFilterKeyEvents`. 2026-12-08: the dev build of PR 2, then the update to PR 3. The service
+  stayed on and bound, its capabilities went from 33 to 41.

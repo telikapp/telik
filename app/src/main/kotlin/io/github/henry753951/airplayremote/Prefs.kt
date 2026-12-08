@@ -130,6 +130,8 @@ object Prefs {
     val IPHONE_PRIVATE = bool("iphone_private", false)
     /** Spec 031 FR-013: "full", "compact" (one line during video) or "list". */
     val IPHONE_PANEL = str("iphone_panel", "compact") { it in setOf("full", "compact", "list") }
+    /** Spec 031 FR-022: during video, only a call shows a panel. */
+    val IPHONE_CALLS_ONLY_VIDEO = bool("iphone_calls_only_video", false)
     /** Spec 017 US4: the bundle ids of the apps that show no panel, one per line. */
     val IPHONE_APPS_OFF = str("iphone_apps_off", "") { it.length <= 8000 }
     /** Spec 020: the battery of the iPhone and of AirPods near the TV on the Home screen. Off by default (FR-007). */
