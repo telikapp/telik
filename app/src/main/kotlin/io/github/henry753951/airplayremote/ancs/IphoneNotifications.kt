@@ -51,12 +51,15 @@ object IphoneNotifications : IphoneLink.Listener {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, ctx.getString(R.string.iphone_channel), NotificationManager.IMPORTANCE_LOW),
         )
+        // Spec 031 FR-004: the posts of an earlier run have no card and no link to the iPhone.
+        cancelPosts(ctx, emptySet())
         IphoneLink.start(ctx, this)
     }
 
     fun stop() {
         IphoneLink.stop()
         NotificationStore.clearIphone()
+        app?.let { cancelPosts(it, emptySet()) }
         shown.clear()
         main.post {
             main.removeCallbacks(close)
@@ -65,7 +68,7 @@ object IphoneNotifications : IphoneLink.Listener {
         }
     }
 
-    override fun onNotification(n: Ancs.Notification, actions: Boolean) {
+    override fun onNotification(n: Ancs.Notification, actions: Boolean, quiet: Boolean) {
         val ctx = app ?: return
         val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
         val apps = ctx.getSharedPreferences(APPS, Context.MODE_PRIVATE)
@@ -79,9 +82,9 @@ object IphoneNotifications : IphoneLink.Listener {
             if (lookup(ctx, apps, n.app)) main.post { if (queue.current?.bundle == n.app) refresh() }
         }
         post(ctx, p)
-        NotificationStore.addIphone(
-            StoredNotification("iphone:${p.uid}", p.uid, p.bundle, p.app, p.title, p.message, System.currentTimeMillis()),
-        )
+        NotificationStore.addIphone(card(p, System.currentTimeMillis()))
+        // Spec 031 FR-009: a notification of the burst after the subscription goes to the list only.
+        if (quiet) return
         main.post {
             if (queue.offer(p)) showCurrent()
         }
@@ -91,6 +94,44 @@ object IphoneNotifications : IphoneLink.Listener {
         NotificationStore.removeIphone(uid)
         app?.getSystemService(NotificationManager::class.java)?.cancel(CHANNEL, uid.toInt())
         main.post { if (queue.remove(uid)) showNext() }
+    }
+
+    /** Spec 031 FR-007: the iPhone changed a notification. Only a notification that the TV has gets the change. */
+    override fun onModified(n: Ancs.Notification) {
+        val ctx = app ?: return
+        val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
+        val apps = ctx.getSharedPreferences(APPS, Context.MODE_PRIVATE)
+        val off = IphoneRules.parseOff(prefs[Prefs.IPHONE_APPS_OFF])
+        val p = IphoneRules.panel(n, apps.getString(n.app, null), off, prefs[Prefs.IPHONE_PRIVATE], false) ?: return
+        if (!NotificationStore.updateIphone(card(p, 0))) return
+        post(ctx, p)
+        main.post { if (queue.update(p)) refresh() }
+    }
+
+    /** Spec 031 FR-003: removes the cards, the posts and the panels of the notifications that the iPhone no longer has. */
+    override fun onSync(uids: Set<Long>) {
+        val ctx = app ?: return
+        val removed = NotificationStore.keepIphone(uids)
+        cancelPosts(ctx, uids)
+        if (removed.isNotEmpty()) Log.i(TAG, "sync: removed=${removed.size}")
+        main.post {
+            val onScreen = removed.map { queue.remove(it) }.any { it }
+            if (onScreen) showNext()
+        }
+    }
+
+    private fun card(p: Panel, time: Long) = StoredNotification(
+        "iphone:${p.uid}", p.uid, p.bundle, p.app, p.title,
+        listOf(p.subtitle, p.message).filter { it.isNotEmpty() }.joinToString("\n"), time,
+    )
+
+    /** Cancels the iPhone posts in the TV notification list, except the posts of [keep]. */
+    private fun cancelPosts(ctx: Context, keep: Set<Long>) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        val ids = keep.mapTo(HashSet()) { it.toInt() }
+        runCatching {
+            nm.activeNotifications.filter { it.tag == CHANNEL && it.id !in ids }.forEach { nm.cancel(CHANNEL, it.id) }
+        }.onFailure { Log.w(TAG, "cancel failed: ${it.javaClass.simpleName}") }
     }
 
     /** US5: OK on a card of the list. The negative action clears the notification on the iPhone too. */
@@ -135,11 +176,13 @@ object IphoneNotifications : IphoneLink.Listener {
     /** Plan D6: the notification also goes to the notification list of the TV. */
     private fun post(ctx: Context, p: Panel) {
         val title = listOf(p.app, p.title).filter { it.isNotEmpty() }.joinToString(" · ")
+        val text = listOf(p.subtitle, p.message).filter { it.isNotEmpty() }.joinToString("\n")
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_iphone_notification)
             .setContentTitle(title)
-            .setContentText(p.message)
-            .setStyle(Notification.BigTextStyle().bigText(p.message))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .build()

@@ -459,6 +459,10 @@ private fun TvRemoteGuide(viewModel: MainViewModel, onBack: () -> Unit, go: (TvP
 
 // ---- settings building blocks ----
 
+// Crossfade keeps the index of the old target during the fade. A toggle that hides rows (iPhone off) can make
+// that index point past the end of the new list.
+internal fun tvDescription(items: List<TvItem>, i: Int): String = items.getOrNull(i)?.description.orEmpty()
+
 internal class TvItem(
     val title: String,
     val description: String,
@@ -508,7 +512,7 @@ private fun TvSettingsList(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
                 Crossfade(targetState = current, animationSpec = tween(140), label = "desc") { i ->
                     Text(
-                        items[i].description, color = TvMuted, fontSize = 17.sp, lineHeight = 26.sp,
+                        tvDescription(items, i), color = TvMuted, fontSize = 17.sp, lineHeight = 26.sp,
                         maxLines = 8, overflow = TextOverflow.Ellipsis
                     )
                 }

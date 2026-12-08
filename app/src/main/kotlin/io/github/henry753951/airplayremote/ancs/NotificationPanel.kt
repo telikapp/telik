@@ -59,6 +59,7 @@ internal class NotificationPanel(private val onAction: (uid: Long, positive: Boo
             // Spec 021: the tvOS banner. The app name is small gray capitals.
             body.addView(text(11f, 0x99FFFFFF, 1, bold = true).apply { text = p.app.uppercase(); letterSpacing = 0.04f })
             if (p.title.isNotEmpty()) body.addView(text(14f, 0xFFFFFFFF, 1, bold = true).apply { text = p.title })
+            if (p.subtitle.isNotEmpty()) body.addView(text(13f, 0xFFFFFFFF, 1).apply { text = p.subtitle })
             if (p.message.isNotEmpty()) body.addView(text(13f, 0xD9FFFFFF, 3).apply { text = p.message; setLineSpacing(0f, 1.1f) })
             if (p.hasActions) {
                 val hint = listOfNotNull(
