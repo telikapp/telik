@@ -13,12 +13,15 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
   FR-007). The subtitle in `ancs/NotificationPanel.kt` and in the list (FR-006).
 - [x] T009 [US1] The burst after the subscription goes to the list only: `Ancs.Event.ask()` (FR-009). Unit test.
 - [x] T028 [US1] The description of a settings row reads the row by a safe index in `ui/TvScreens.kt` (FR-015).
-  Unit test in `ui/TvScreensTest.kt`.
+  Unit test in `ui/TvScreensTest.kt`. 2026-12-08 on the TV: the same MCP click with the focus on the last row, no
+  stop.
 - [x] T006 Changelog lines in English and Russian (`changelogs/25.txt`).
 - [x] T007 Unit tests, release build and lint pass with `build.sh verify`. 2026-12-07: exit 0.
 - [ ] T008 [US1] Check on the TV: the US1 test (SC-001). 2026-12-07 at 21:20 with the dev build, a part of it: the
   subscription gave 38 uids and `sync: present=38`. The answers came by uid, the Wallet answers had a subtitle (42
-  bytes). The check stopped there: the owner needed the TV. Still open: a notification cleared during a drop.
+  bytes). The check stopped there: the owner needed the TV. 2026-12-08: after a deleted message and a new link,
+  `sync: present=15` had no deleted uid. The settings toggle is not a drop: `stop()` clears the list. Still open: a
+  drop from the iPhone side (Bluetooth off on the iPhone), then a cleared notification.
 
 ## PR 2: grouping and the compact panel (US2)
 
