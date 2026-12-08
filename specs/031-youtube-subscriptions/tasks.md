@@ -20,3 +20,4 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
   2026-12-08: the page `/youtube` saved 4 channels (3 handles, 1 id). The refresh read 4 of 4 feeds and kept 16
   videos in 3 s. The backdrop showed videos of these channels. The MCP tool listed the list, refused a text with no
   channel, removed one handle, and cleared the list. Then the backdrop showed Watch Next again.
+- [x] T012 Release 3.4.0: version 25, tag `v3.4.0`.
