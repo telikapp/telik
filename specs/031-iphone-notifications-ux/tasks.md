@@ -48,3 +48,5 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
 - [x] T027 [US3] Check on the TV: the accessibility service of Telik stays on after the update. The update adds the
   capability `canRequestFilterKeyEvents`. 2026-12-08: the dev build of PR 2, then the update to PR 3. The service
   stayed on and bound, its capabilities went from 33 to 41.
+- [x] T029 Release 3.4.0: version 25, tag `v3.4.0`. T008, T025 and T026 stay open: the owner skipped these TV checks for
+  this release.
