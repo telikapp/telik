@@ -2,7 +2,7 @@
 
 **Feature Branch**: `andrewkomkov/catshark`
 **Created**: 2026-12-07
-**Status**: In progress
+**Status**: Done, checked on the TV
 **Input**: Owner, 2026-12-07: "на плитке YouTube фоном показывают странные картинки, каких-то сербских людей, бери из моих
 подписок".
 
