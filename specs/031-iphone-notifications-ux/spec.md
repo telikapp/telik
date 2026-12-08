@@ -77,6 +77,9 @@ shows only call panels.
   check on 2026-12-07 at 21:20, iOS sent 3 old notifications (Wallet, Photos) in that burst with flags 16 and 48,
   without `PreExisting`. Before this change, they showed a panel again after each reconnect.
 - **FR-008**: The log holds the uid, the app id, the flags, the lengths and the error codes only (spec 017 FR-006).
+- **FR-015**: The settings list does not stop when a toggle hides rows below the focus. In the TV check on
+  2026-12-08, a click on "iPhone notifications" through MCP left the focus on row 13 of 9. The description of the
+  row then read past the end of the list (`TvScreens.kt:511`), and the app stopped. The same code is on main.
 
 ### PR 2: grouping and the compact panel (US2)
 
