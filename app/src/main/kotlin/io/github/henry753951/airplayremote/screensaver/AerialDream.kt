@@ -2,7 +2,11 @@ package io.github.henry753951.airplayremote.screensaver
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.service.dreams.DreamService
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -19,7 +23,16 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import io.github.henry753951.airplayremote.Prefs
+import io.github.henry753951.airplayremote.R
+import io.github.henry753951.airplayremote.ancs.IphoneLink
+import io.github.henry753951.airplayremote.battery.BatteryRules
+import io.github.henry753951.airplayremote.battery.BatteryStore
+import io.github.henry753951.airplayremote.get
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +49,7 @@ class AerialDream : DreamService() {
     private lateinit var cover: View
     private lateinit var place: TextView
     private lateinit var weather: TextView
+    private lateinit var battery: TextView
     private var queue: List<Aerial> = emptyList()
     private var index = 0
     /** 006 US5: photos of the shared album, shown in breaks between the videos. */
@@ -78,6 +92,14 @@ class AerialDream : DreamService() {
             setShadowLayer(10f, 0f, 2f, 0x99000000.toInt())
         }
         corner.addView(weather)
+        // Spec 030: the battery under the weather, as the pills of the Home screen.
+        battery = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            setShadowLayer(10f, 0f, 2f, 0x99000000.toInt())
+        }
+        corner.addView(battery)
         root.addView(corner, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, 54, 80, 0) })
         place = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -101,6 +123,7 @@ class AerialDream : DreamService() {
                 kotlinx.coroutines.delay(15 * 60_000L)
             }
         }
+        if (getSharedPreferences(Prefs.NAME, MODE_PRIVATE)[Prefs.BATTERY_NEARBY]) s.launch { batteries() }
         s.launch {
             val list = withContext(Dispatchers.IO) { runCatching { AerialCatalog.load(applicationContext) }.getOrDefault(emptyList()) }
             photos = withContext(Dispatchers.IO) {
@@ -132,6 +155,28 @@ class AerialDream : DreamService() {
             }
             play()
         }
+    }
+
+    private suspend fun batteries() {
+        val clock = flow { while (true) { emit(Unit); delay(BATTERY_TICK_MS) } }
+        combine(BatteryStore.values, IphoneLink.state, clock) { values, link, _ ->
+            BatteryRules.pills(values, SystemClock.elapsedRealtime(), link.status == IphoneLink.Status.CONNECTED)
+        }.collect { pills ->
+            val text = SpannableStringBuilder()
+            BatteryRules.segments(pills, ::label).forEach { seg ->
+                val start = text.length
+                text.append(seg.text)
+                if (seg.low) text.setSpan(ForegroundColorSpan(LOW_COLOR), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            battery.text = text
+        }
+    }
+
+    private fun label(level: BatteryRules.Level): String = when (level.part) {
+        BatteryRules.Part.LEFT -> getString(R.string.battery_left, level.percent)
+        BatteryRules.Part.RIGHT -> getString(R.string.battery_right, level.percent)
+        BatteryRules.Part.CASE -> getString(R.string.battery_case, level.percent)
+        BatteryRules.Part.LEVEL -> getString(R.string.battery_percent, level.percent)
     }
 
     private fun play() {
@@ -196,5 +241,7 @@ class AerialDream : DreamService() {
         const val FADE_MS = 900L
         const val PHOTO_MS = 10_000L
         const val PHOTOS_PER_BREAK = 6
+        const val BATTERY_TICK_MS = 30_000L
+        const val LOW_COLOR = 0xFFFF453A.toInt()
     }
 }

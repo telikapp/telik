@@ -25,7 +25,7 @@ object HomeRole {
 
     /**
      * "Make default" shows only while another app is the Home screen. "Restore" shows only when another
-     * Home screen exists: without one, the system shows only a black screen (spec 029).
+     * Home screen exists: without one, the system shows only a black screen (spec 032).
      */
     fun rows(isDefault: Boolean, otherHomes: Int): List<Row> = buildList {
         if (!isDefault) add(Row.MAKE_DEFAULT)

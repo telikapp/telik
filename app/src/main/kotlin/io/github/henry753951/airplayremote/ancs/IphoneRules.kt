@@ -11,10 +11,15 @@ data class Panel(
     val message: String,
     val positive: String = "",
     val negative: String = "",
-    /** More notifications than the queue holds: the panel shows only this count. */
-    val more: Int = 0,
+    /** Spec 031 FR-006: the subject of a mail, the sender in a group chat. */
+    val subtitle: String = "",
+    /** Spec 031 FR-010: the number of notifications of this chat in the panel. The text is of the newest one. */
+    val count: Int = 1,
 ) {
     val hasActions get() = positive.isNotEmpty() || negative.isNotEmpty()
+
+    /** Spec 031 FR-010: the notifications of one chat: the same app and the same title. */
+    val chat get() = bundle + "\u0000" + title
 }
 
 object IphoneRules {
@@ -29,6 +34,7 @@ object IphoneRules {
             bundle = n.app,
             app = appName ?: AppNames.name(n.app),
             title = n.title,
+            subtitle = if (private) "" else n.subtitle,
             message = if (private) "" else n.message,
             positive = if (keys) n.positive else "",
             negative = if (keys) n.negative else "",
@@ -49,6 +55,35 @@ object IphoneRules {
         }
         name to icon
     }.getOrNull()
+
+    /** Spec 031 FR-011: 5 s, 1 s more for each 60 characters of text, at most 10 s. A panel with actions: 30 s. */
+    fun showMs(p: Panel): Long {
+        if (p.hasActions) return 30_000L
+        val chars = p.title.length + p.subtitle.length + p.message.length
+        return (5_000L + 1_000L * (chars / 60)).coerceAtMost(10_000L)
+    }
+
+    /** Spec 031 FR-013: how the panel shows. */
+    enum class Mode { FULL, COMPACT, LIST }
+
+    /**
+     * The look of a panel for the "Panel" setting [setting] ("full", "compact" or "list"). During video, "compact" gives
+     * one line. A panel with actions always shows in full: it needs an answer. [callsOnly]: during video, only a panel
+     * with actions shows.
+     */
+    fun mode(setting: String, video: Boolean, actions: Boolean, callsOnly: Boolean = false): Mode = when {
+        actions -> Mode.FULL
+        setting == PANEL_LIST -> Mode.LIST
+        // Spec 031 FR-022: "Only calls during video".
+        callsOnly && video -> Mode.LIST
+        setting == PANEL_FULL -> Mode.FULL
+        video -> Mode.COMPACT
+        else -> Mode.FULL
+    }
+
+    const val PANEL_FULL = "full"
+    const val PANEL_COMPACT = "compact"
+    const val PANEL_LIST = "list"
 }
 
 /** Names of common iPhone apps for a TV with no network. Else the last part of the bundle id. */
@@ -75,16 +110,18 @@ object AppNames {
 }
 
 /**
- * The order of the panels (spec 017 edge cases): one shows at a time. At most [max] wait. More notifications go into
- * one panel with their count, which shows after the waiting ones.
+ * The order of the panels (spec 017 edge cases, spec 031 FR-010, FR-012): one shows at a time. A notification of the
+ * chat of a panel goes into that panel. At most [max] wait: the oldest one that waits goes to the list only.
  */
 class PanelQueue(private val max: Int = 3) {
     private val waiting = ArrayDeque<Panel>()
-    private var extra = 0
     var current: Panel? = null
         private set
 
-    /** Adds [p]. Gives true when the panel on the screen must change now. */
+    /** The number of panels that wait: the panel on the screen shows it as "+N". */
+    val pending get() = waiting.size
+
+    /** Adds [p]. Gives true when the panel on the screen must change now and stay its full time again. */
     fun offer(p: Panel): Boolean {
         // A call goes first: it needs an answer now.
         if (p.hasActions) {
@@ -93,9 +130,19 @@ class PanelQueue(private val max: Int = 3) {
             trim()
             return true
         }
-        if (current == null) {
+        val c = current
+        if (c == null) {
             current = p
             return true
+        }
+        if (!c.hasActions && c.chat == p.chat) {
+            current = p.copy(count = c.count + p.count)
+            return true
+        }
+        val i = waiting.indexOfFirst { !it.hasActions && it.chat == p.chat }
+        if (i >= 0) {
+            waiting[i] = p.copy(count = waiting[i].count + p.count)
+            return false
         }
         waiting.addLast(p)
         trim()
@@ -104,10 +151,19 @@ class PanelQueue(private val max: Int = 3) {
 
     /** The current panel closed. Gives the next panel or null. */
     fun next(): Panel? {
-        current = waiting.removeFirstOrNull() ?: if (extra > 0) {
-            Panel(uid = -1, bundle = "", app = "", title = "", message = "", more = extra).also { extra = 0 }
-        } else null
+        current = waiting.removeFirstOrNull()
         return current
+    }
+
+    /** Spec 031 FR-007: new text for a panel that waits or shows. Gives true when it is on the screen. */
+    fun update(p: Panel): Boolean {
+        // The event of a change has no action flags: the panel keeps its actions and its count.
+        fun keep(old: Panel) = p.copy(positive = old.positive, negative = old.negative, count = old.count)
+        val i = waiting.indexOfFirst { it.uid == p.uid }
+        if (i >= 0) waiting[i] = keep(waiting[i])
+        val c = current?.takeIf { it.uid == p.uid } ?: return false
+        current = keep(c)
+        return true
     }
 
     /** The iPhone removed [uid]. Gives true when it was on the screen. */
@@ -118,14 +174,53 @@ class PanelQueue(private val max: Int = 3) {
 
     fun clear() {
         waiting.clear()
-        extra = 0
         current = null
     }
 
     private fun trim() {
         while (waiting.size > max) {
-            waiting.removeLast()
-            extra++
+            val i = waiting.indexOfFirst { !it.hasActions }
+            if (i < 0) break
+            waiting.removeAt(i)
         }
+    }
+}
+
+/**
+ * Spec 031 FR-020: the keys of the remote while a panel with actions shows. The panel takes no focus: the accessibility
+ * service gives each key here first. OK runs the positive action, a long Back the negative one, a short Back closes the
+ * panel. The other keys go to the app on the screen.
+ */
+class CallKeys(private val longMs: Long = 600L) {
+    enum class Result { PASS, TAKE, POSITIVE, NEGATIVE, CLOSE }
+
+    /** The key that went down while the panel showed. A key up without it goes to the app. */
+    private var down = 0
+
+    fun reset() {
+        down = 0
+    }
+
+    /** [down]: true for a key down. [heldMs]: the time from the key down to this event. */
+    fun on(keyCode: Int, isDown: Boolean, repeat: Int, heldMs: Long): Result {
+        val ok = keyCode in OK
+        if (!ok && keyCode != BACK) return Result.PASS
+        if (isDown) {
+            if (repeat == 0) down = keyCode
+            return if (down == keyCode) Result.TAKE else Result.PASS
+        }
+        if (down != keyCode) return Result.PASS
+        down = 0
+        return when {
+            ok -> Result.POSITIVE
+            heldMs >= longMs -> Result.NEGATIVE
+            else -> Result.CLOSE
+        }
+    }
+
+    private companion object {
+        // KeyEvent.KEYCODE_DPAD_CENTER, KEYCODE_ENTER, KEYCODE_NUMPAD_ENTER, KEYCODE_BACK: no Android code here.
+        val OK = setOf(23, 66, 160)
+        const val BACK = 4
     }
 }

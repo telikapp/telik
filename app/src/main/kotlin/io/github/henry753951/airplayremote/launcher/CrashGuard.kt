@@ -9,7 +9,7 @@ import android.content.pm.PackageManager
  * FR-017: if Home fails to start three times in a row, Telik drops the Home role
  * by disabling its Home alias, so the system falls back to the maker's Home screen.
  * A start counts as failed until the first frame is drawn or the activity ends normally.
- * Spec 029: Telik keeps the role when no other Home screen exists, because then the
+ * Spec 032: Telik keeps the role when no other Home screen exists, because then the
  * system shows only its black FallbackHome.
  */
 class CrashGuard(private val context: Context) {

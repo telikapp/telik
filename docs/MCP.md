@@ -107,6 +107,7 @@ Provider rows and keys. The `recipe` tool gives the tested steps.
 | `tv_rows` | Watch Next, preview programs and channels of the TV Provider |
 | `recipe` | Tested steps for YouTube, KinoPub and Apple TV |
 | `power` | Status, standby (off), on, and the sleep timer (`timer`, `cancel_timer`) |
+| `youtube_subscriptions` | The channels whose new videos the YouTube tile shows (`list`, `set`, `add`, `remove`) |
 | `debug` | `dumpsys` and `logcat` over the adb port of the TV. Needs network debugging |
 
 The action tools wait until the screen is quiet (300 ms, at most 2 s). Their answer has the screen version `v`
@@ -128,6 +129,25 @@ The `power` tool uses the same sleep timer as the Home screen. Example: "turn th
 - One minute before the end, the TV shows a warning. OK on the remote adds 30 minutes.
 - The timer needs the same token as all other tools.
 
+### YouTube subscriptions
+
+The YouTube tile shows the new videos of the channels in this list. Telik reads the public feed of each channel. It
+needs no Google account and no API key. With an empty list, the tile shows Continue watching of YouTube.
+
+| Call | Result |
+|------|--------|
+| `{"action": "set", "channels": "@mkbhd\n@Veritasium"}` | Replaces the list |
+| `{"action": "add", "channels": "https://www.youtube.com/channel/UC…"}` | Adds channels |
+| `{"action": "remove", "channels": "@mkbhd"}` | Removes channels |
+| `{}` | The list, the channels with a known id, and the cached videos |
+
+- A line of `channels` can be a channel link, an `@handle`, a `UC…` id, or a row of `subscriptions.csv` from Google
+  Takeout. Telik skips other lines. The list holds at most 200 channels.
+- The feeds refresh at once after a change, then at most once every 3 hours when Home opens.
+- The same list is on the page `http://<TV address>:8766/youtube`. The page works only from the local network, not
+  through the tunnel. It needs no token, so each device on the local network can change the list. A save must come
+  from the page itself.
+
 ## What each tool needs
 
 | Tool | Needs |
@@ -137,4 +157,4 @@ The `power` tool uses the same sleep timer as the Home screen. Example: "turn th
 | `tv_rows` | The TV listings permission. Apps show only rows that a launcher can read |
 | `debug` | Network debugging on the TV and one approval of the Telik adb key |
 | `power` | Telik accessibility access for standby and the sleep timer |
-| `apps`, `app_info`, `launch`, `open`, `search`, `recipe` | Nothing more |
+| `apps`, `app_info`, `launch`, `open`, `search`, `recipe`, `youtube_subscriptions` | Nothing more |

@@ -65,4 +65,37 @@ class WebRoutesTest {
         // The code works once.
         assertEquals(403, routes.handle(req("POST", "/setup", body = "code=$code&token=other"), false, "http://tv:8766")!!.status)
     }
+
+    // Spec 031 FR-007.
+    private val subs = object : SubscriptionStore {
+        var channels = listOf("@one")
+        override fun list() = channels
+        override fun save(text: String) = text.lines().filter { it.isNotBlank() }.also { channels = it }
+        override fun summary() = "${channels.size} channels"
+    }
+    private val withYoutube = WebRoutes(oauth, setup, subs) { false }
+
+    @Test fun youtubePageShowsAndSavesTheList() {
+        val local = "http://192.168.0.16:8766"
+        val page = withYoutube.handle(req("GET", "/youtube"), false, local)!!
+        assertEquals(200, page.status)
+        assertTrue(page.body!!.contains("@one</textarea>"))
+        val post = McpHttp.Request("POST", "/youtube", mapOf("origin" to local), "channels=%40two%0A%3Cb%3E".toByteArray())
+        val saved = withYoutube.handle(post, false, local)!!
+        assertEquals(200, saved.status)
+        assertEquals(listOf("@two", "<b>"), subs.channels)
+        // The list is escaped in the page.
+        assertTrue(saved.body!!.contains("@two\n&lt;b&gt;</textarea>"))
+    }
+
+    @Test fun youtubePageRefusesOtherOriginsTheTunnelAndNoStore() {
+        val local = "http://192.168.0.16:8766"
+        val foreign = McpHttp.Request("POST", "/youtube", mapOf("origin" to "https://evil.example"), "channels=%40x".toByteArray())
+        assertEquals(403, withYoutube.handle(foreign, false, local)!!.status)
+        val noOrigin = McpHttp.Request("POST", "/youtube", emptyMap(), "channels=%40x".toByteArray())
+        assertEquals(403, withYoutube.handle(noOrigin, false, local)!!.status)
+        assertEquals(listOf("@one"), subs.channels)
+        assertEquals(404, withYoutube.handle(req("GET", "/youtube"), true, base)!!.status)
+        assertEquals(404, routes.handle(req("GET", "/youtube"), false, local)!!.status)
+    }
 }

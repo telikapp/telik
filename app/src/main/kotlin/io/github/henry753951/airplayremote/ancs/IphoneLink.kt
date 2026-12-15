@@ -2,6 +2,7 @@ package io.github.henry753951.airplayremote.ancs
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -15,7 +16,10 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
@@ -40,9 +44,17 @@ object IphoneLink {
     data class State(val status: Status, val name: String? = null)
 
     interface Listener {
-        /** A new notification. [actions]: the notification has a positive or a negative action. */
-        fun onNotification(n: Ancs.Notification, actions: Boolean)
+        /**
+         * A new notification. [actions]: the notification has a positive or a negative action. [quiet]: it goes to
+         * the list only, with no panel: the burst after the subscription (spec 031 FR-009) or a silent notification
+         * (FR-021).
+         */
+        fun onNotification(n: Ancs.Notification, actions: Boolean, quiet: Boolean)
         fun onRemoved(uid: Long)
+        /** Spec 031 FR-007: new attributes of a notification that came before. */
+        fun onModified(n: Ancs.Notification)
+        /** Spec 031 FR-003: the iPhone has these uids now. The others went away while the link was down. */
+        fun onSync(uids: Set<Long>)
     }
 
     val PERMISSIONS = arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
@@ -56,22 +68,40 @@ object IphoneLink {
     private var server: BluetoothGattServer? = null
     private var client: BluetoothGatt? = null
     private var on = false
-    private val reader = Ancs.AttributeReader()
+    /** Spec 031 FR-001: the asked uids. The reader takes the count of an answer by its uid. */
+    private val asks = Ancs.Asks()
+    private val reader = Ancs.AttributeReader { asks.count(it) }
+    /** Spec 031 FR-003: the uids that the iPhone has, collected from the subscription until a quiet time. */
+    private val present = mutableSetOf<Long>()
+    private var syncing = false
+    private const val SYNC_QUIET_MS = 3_000L
+    private val syncDone = Runnable {
+        if (!syncing) return@Runnable
+        syncing = false
+        Log.i(TAG, "sync: present=${present.size}")
+        listener?.onSync(present.toSet())
+        present.clear()
+    }
     private val ops = ArrayDeque<(BluetoothGatt) -> Boolean>()
     private var busy = false
-    /** The uids that asked for attributes, in order, with the number of attributes that each answer has. */
-    private val asked = ArrayDeque<Pair<Long, Boolean>>()
     /** Discoveries without ANCS on this link. iOS shows ANCS only after the link is encrypted. */
     private var tries = 0
     private const val MAX_TRIES = 5
     private const val RETRY_MS = 1_500L
-    /** Links dropped for a missing ANCS since the last good link. */
-    private var drops = 0
-    private const val MAX_DROPS = 3
-    private const val RESTART_MS = 3_000L
-    /** Spec 028: the slow tries after the fast drops, 30 s apart, for 5 minutes. */
-    private const val MAX_SLOW = 10
+    /** Spec 032: the look for ANCS after the fast tries, while the link stays. */
     private const val SLOW_MS = 30_000L
+    /** Spec 032: tries to open the link while Bluetooth is not ready, and tries to start the advertisement. */
+    private var openTries = 0
+    private var advertiseTries = 0
+    private var receiver: BroadcastReceiver? = null
+    private val reopen = Runnable { if (on) { close(); open() } }
+    private val readvertise = Runnable { if (on && server != null) advertise(true) }
+    /** The last code of a refused ANCS write, for the log. */
+    private var lastCode = BluetoothStatusCodes.SUCCESS
+    /** New GATT clients after a refused operation before the subscriptions passed. */
+    private var stalls = 0
+    /** Spec 032: addresses of linked devices that are not an iPhone, until the feature stops. */
+    private val ignored = mutableSetOf<String>()
 
     fun hasPermissions(context: Context) =
         PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -83,21 +113,57 @@ object IphoneLink {
             listener = l
             if (on) return@post
             on = true
+            listen(ctx)
             open()
         }
     }
 
     fun stop() = handler.post {
         on = false
+        app?.let { ctx -> receiver?.let { runCatching { ctx.unregisterReceiver(it) } } }
+        receiver = null
+        ignored.clear()
+        handler.removeCallbacks(reopen)
         close()
         _state.value = State(Status.OFF)
+    }
+
+    private fun listen(ctx: Context) {
+        if (receiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val adapterState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                Log.i(TAG, "adapter: state=$adapterState")
+                if (!on) return
+                when (LinkRules.onAdapter(adapterState)) {
+                    LinkRules.Step.OPEN -> {
+                        openTries = 0
+                        handler.removeCallbacks(reopen)
+                        close()
+                        open()
+                    }
+                    LinkRules.Step.CLOSE -> {
+                        handler.removeCallbacks(reopen)
+                        close()
+                        _state.value = State(Status.NO_BLUETOOTH)
+                    }
+                    LinkRules.Step.NONE -> Unit
+                }
+            }
+        }
+        ctx.registerReceiver(r, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+        receiver = r
     }
 
     /** Runs the positive or the negative action of [uid] on the iPhone. */
     fun action(uid: Long, positive: Boolean) = handler.post {
         val cp = client?.getService(Ancs.SERVICE)?.getCharacteristic(Ancs.CONTROL_POINT) ?: return@post
         val id = if (positive) Ancs.ACTION_POSITIVE else Ancs.ACTION_NEGATIVE
-        enqueue { it.writeCharacteristic(cp, Ancs.performAction(uid, id), WRITE) == BluetoothStatusCodes.SUCCESS }
+        enqueue {
+            val ok = it.writeCharacteristic(cp, Ancs.performAction(uid, id), WRITE) == BluetoothStatusCodes.SUCCESS
+            if (ok) asks.sentOther()
+            ok
+        }
     }
 
     private const val WRITE = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -112,8 +178,14 @@ object IphoneLink {
         val adapter = bm?.adapter
         if (adapter == null || !adapter.isEnabled || adapter.bluetoothLeAdvertiser == null) {
             _state.value = State(Status.NO_BLUETOOTH)
+            // The adapter can be on before the advertiser is ready, and then no broadcast comes.
+            handler.removeCallbacks(reopen)
+            handler.postDelayed(reopen, LinkRules.openDelayMs(++openTries))
             return
         }
+        openTries = 0
+        advertiseTries = 0
+        stalls = 0
         server = bm.openGattServer(ctx, serverCallback)
         advertise(true)
         _state.value = State(Status.WAITING, adapter.name)
@@ -121,13 +193,15 @@ object IphoneLink {
     }
 
     private fun close() {
+        handler.removeCallbacks(readvertise)
         advertise(false)
         client?.close()
         client = null
         server?.close()
         server = null
         ops.clear()
-        asked.clear()
+        asks.clear()
+        endSync()
         busy = false
         reader.reset()
     }
@@ -151,8 +225,16 @@ object IphoneLink {
     }
 
     private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+            handler.post { advertiseTries = 0 }
+        }
+
         override fun onStartFailure(errorCode: Int) {
-            Log.w(TAG, "advertising failed: $errorCode")
+            handler.post {
+                val wait = LinkRules.advertiseRetryMs(errorCode, ++advertiseTries)
+                Log.w(TAG, "advertising failed: $errorCode try=$advertiseTries retry=${wait != null}")
+                if (wait != null) handler.postDelayed(readvertise, wait)
+            }
         }
     }
 
@@ -164,7 +246,7 @@ object IphoneLink {
 
     private fun onServerLink(device: BluetoothDevice, newState: Int) {
         Log.i(TAG, "link: state=$newState bond=${device.bondState}")
-        if (!on) return
+        if (!on || device.address in ignored) return
         val ctx = app ?: return
         when (newState) {
             BluetoothProfile.STATE_CONNECTED -> if (client == null) {
@@ -179,11 +261,19 @@ object IphoneLink {
         }
     }
 
+    /** A link that came while another device held the client. */
+    private fun takeNextLink() {
+        val bm = app?.getSystemService(BluetoothManager::class.java) ?: return
+        val next = bm.getConnectedDevices(BluetoothProfile.GATT_SERVER).firstOrNull { it.address !in ignored } ?: return
+        onServerLink(next, BluetoothProfile.STATE_CONNECTED)
+    }
+
     private fun dropClient() {
         client?.close()
         client = null
         ops.clear()
-        asked.clear()
+        asks.clear()
+        endSync()
         busy = false
         tries = 0
         reader.reset()
@@ -207,6 +297,15 @@ object IphoneLink {
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             val ancs = gatt.getService(Ancs.SERVICE)
             Log.i(TAG, "services: status=$status count=${gatt.services.size} ancs=${ancs != null} try=$tries")
+            if (ancs == null && LinkRules.foreign(gatt.services.map { it.uuid })) {
+                // Spec 032: the BLE remote of the TV also links to this server. Leave its link alone.
+                val device = gatt.device
+                ignored += device.address
+                Log.i(TAG, "not an iPhone: ignored=${ignored.size}")
+                dropClient()
+                takeNextLink()
+                return
+            }
             if (ancs == null) {
                 // Android gives the services from its cache, and the cache can be from a link without ANCS. Clear it
                 // and look again. Another device has no ANCS at all.
@@ -214,35 +313,26 @@ object IphoneLink {
                     Log.i(TAG, "cache refresh: ${refresh(gatt)}")
                     handler.postDelayed({ if (client == gatt) gatt.discoverServices() }, RETRY_MS)
                 } else if (client == gatt) {
-                    // iOS shows ANCS only on an encrypted link, and it encrypts a new link to a paired accessory. Drop
-                    // this link: the iPhone connects again while the TV advertises.
-                    val device = gatt.device
-                    dropClient()
-                    if (device.bondState == BluetoothDevice.BOND_BONDED && drops < MAX_DROPS + MAX_SLOW) {
-                        drops++
-                        if (drops <= MAX_DROPS) {
-                            Log.i(TAG, "no ANCS: drop the link ($drops)")
-                            server?.cancelConnection(device)
-                        }
-                        // Spec 028 US2: after an app update the system keeps the old link, and iOS shows ANCS on it only
-                        // after a while (80 s in the TV check). Open the link again: fast at first, then every 30 s.
-                        handler.postDelayed({
-                            if (on && _state.value.status == Status.NO_ANCS) {
-                                Log.i(TAG, "no ANCS: open again ($drops)")
-                                close()
-                                open()
-                            }
-                        }, if (drops <= MAX_DROPS) RESTART_MS else SLOW_MS)
-                    }
-                    // Plan D8: the system can keep the link, and then the iPhone does not connect again by itself.
+                    // Spec 032: keep the link. iOS shows ANCS after it encrypts the link and then sends Service
+                    // Changed (onServiceChanged). A dropped link made iOS stop connecting in the TV check.
+                    if (tries == MAX_TRIES) Log.i(TAG, "no ANCS: wait for the iPhone")
                     _state.value = State(Status.NO_ANCS, _state.value.name)
+                    // One pending look per client: onServiceChanged also starts a discovery.
+                    handler.removeCallbacksAndMessages(gatt)
+                    handler.postDelayed({
+                        if (client == gatt) {
+                            refresh(gatt)
+                            gatt.discoverServices()
+                        }
+                    }, gatt, SLOW_MS)
                 }
                 return
             }
             // A new list of services makes the old handles invalid: subscribe again from the start.
             tries = 0
             ops.clear()
-            asked.clear()
+            asks.clear()
+            endSync()
             busy = false
             reader.reset()
             if (gatt.device.bondState != BluetoothDevice.BOND_BONDED) _state.value = State(Status.PAIRING, _state.value.name)
@@ -251,8 +341,9 @@ object IphoneLink {
                 val ch = ancs.getCharacteristic(id) ?: return@forEach
                 enqueue {
                     it.setCharacteristicNotification(ch, true)
-                    val d = ch.getDescriptor(Ancs.CCCD)
-                    d != null && it.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+                    val d = ch.getDescriptor(Ancs.CCCD) ?: return@enqueue false
+                    lastCode = it.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                    lastCode == BluetoothStatusCodes.SUCCESS
                 }
             }
             // Spec 020: the battery of the iPhone, after ANCS.
@@ -262,14 +353,24 @@ object IphoneLink {
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             Log.i(TAG, "subscribe: status=$status")
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.characteristic.uuid == Ancs.NOTIFICATION_SOURCE) {
-                drops = 0
+                stalls = 0
                 _state.value = State(Status.CONNECTED, _state.value.name)
+                // Spec 031 FR-003: iOS now sends the notifications that it has, with the flag PreExisting.
+                present.clear()
+                syncing = true
+                handler.removeCallbacks(syncDone)
+                handler.postDelayed(syncDone, SYNC_QUIET_MS)
             }
             next(gatt)
         }
 
         override fun onCharacteristicWrite(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "control point: status=$status")
+            if (ch.uuid == Ancs.CONTROL_POINT) {
+                // Spec 031 FR-002: iOS refuses the command of a notification that went away (0xA3). It sends no answer.
+                val refused = asks.written(status == BluetoothGatt.GATT_SUCCESS)
+                if (refused != null) Log.i(TAG, "control point: status=$status uid=$refused")
+                else if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "control point: status=$status")
+            }
             next(gatt)
         }
 
@@ -289,31 +390,38 @@ object IphoneLink {
 
     private fun onEvent(ch: BluetoothGattCharacteristic, value: ByteArray) {
         val e = Ancs.parseEvent(value) ?: return
-        Log.i(TAG, "event=${e.event} flags=${e.flags} category=${e.category}")
+        Log.i(TAG, "event=${e.event} flags=${e.flags} category=${e.category} uid=${e.uid}")
         if (e.event == Ancs.EVENT_REMOVED) {
+            asks.removed(e.uid)
+            present.remove(e.uid)
             listener?.onRemoved(e.uid)
             return
         }
-        if (!e.isNew) return
+        if (syncing && e.event == Ancs.EVENT_ADDED) {
+            present += e.uid
+            handler.removeCallbacks(syncDone)
+            handler.postDelayed(syncDone, SYNC_QUIET_MS)
+        }
+        val ask = e.ask(syncing) ?: return
         val cp = ch.service.getCharacteristic(Ancs.CONTROL_POINT) ?: return
-        val actions = e.has(Ancs.FLAG_POSITIVE_ACTION) || e.has(Ancs.FLAG_NEGATIVE_ACTION)
         enqueue {
-            val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, actions), WRITE) == BluetoothStatusCodes.SUCCESS
-            if (ok) {
-                if (asked.isEmpty()) reader.expected = Ancs.count(actions)
-                asked.addLast(e.uid to actions)
-            }
+            val ok = it.writeCharacteristic(cp, Ancs.getAttributes(e.uid, ask.actions), WRITE) == BluetoothStatusCodes.SUCCESS
+            if (ok) asks.sent(e.uid, ask)
             ok
         }
     }
 
     private fun onData(value: ByteArray) {
         val n = reader.feed(value) ?: return
-        val first = asked.removeFirstOrNull()
-        val actions = first?.takeIf { it.first == n.uid }?.second ?: false
-        asked.firstOrNull()?.let { reader.expected = Ancs.count(it.second) }
-        Log.i(TAG, "notification: app=${n.app} title=${n.title.length} message=${n.message.length}")
-        listener?.onNotification(n, actions)
+        val ask = asks.answered(n.uid) ?: return
+        Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified} quiet=${ask.silent}")
+        if (ask.modified) listener?.onModified(n) else listener?.onNotification(n, ask.actions, ask.silent)
+    }
+
+    private fun endSync() {
+        syncing = false
+        present.clear()
+        handler.removeCallbacks(syncDone)
     }
 
     /**
@@ -351,7 +459,17 @@ object IphoneLink {
             handler.postDelayed({ run(gatt, refusals + 1) }, RETRY_OP_MS)
             return
         }
-        Log.w(TAG, "gatt operation refused")
+        Log.w(TAG, "gatt operation refused: code=$lastCode")
+        val ctx = app
+        if (ctx != null && LinkRules.newClient(_state.value.status == Status.CONNECTED, stalls)) {
+            // Spec 032: after a write fails during the encryption of the link, the client refuses every operation.
+            stalls++
+            val device = gatt.device
+            Log.i(TAG, "new client ($stalls)")
+            dropClient()
+            client = device.connectGatt(ctx, false, clientCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler)
+            return
+        }
         ops.removeFirst()
         busy = false
         next(gatt)

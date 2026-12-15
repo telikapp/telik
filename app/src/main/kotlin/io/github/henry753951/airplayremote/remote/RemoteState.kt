@@ -16,4 +16,6 @@ object RemoteState {
     fun dismissPin() { mutablePin.value = null }
     /** 008: the package of the window in front, from the accessibility service. */
     internal val foreground = MutableStateFlow<String?>(null)
+    /** Spec 031: the package in front, for the iPhone panel. */
+    val front = foreground.asStateFlow()
 }
