@@ -88,9 +88,9 @@ object IphoneLink {
     private var tries = 0
     private const val MAX_TRIES = 5
     private const val RETRY_MS = 1_500L
-    /** Spec 032: the look for ANCS after the fast tries, while the link stays. */
+    /** Spec 029: the look for ANCS after the fast tries, while the link stays. */
     private const val SLOW_MS = 30_000L
-    /** Spec 032: tries to open the link while Bluetooth is not ready, and tries to start the advertisement. */
+    /** Spec 029: tries to open the link while Bluetooth is not ready, and tries to start the advertisement. */
     private var openTries = 0
     private var advertiseTries = 0
     private var receiver: BroadcastReceiver? = null
@@ -100,7 +100,7 @@ object IphoneLink {
     private var lastCode = BluetoothStatusCodes.SUCCESS
     /** New GATT clients after a refused operation before the subscriptions passed. */
     private var stalls = 0
-    /** Spec 032: addresses of linked devices that are not an iPhone, until the feature stops. */
+    /** Spec 029: addresses of linked devices that are not an iPhone, until the feature stops. */
     private val ignored = mutableSetOf<String>()
 
     fun hasPermissions(context: Context) =
@@ -298,7 +298,7 @@ object IphoneLink {
             val ancs = gatt.getService(Ancs.SERVICE)
             Log.i(TAG, "services: status=$status count=${gatt.services.size} ancs=${ancs != null} try=$tries")
             if (ancs == null && LinkRules.foreign(gatt.services.map { it.uuid })) {
-                // Spec 032: the BLE remote of the TV also links to this server. Leave its link alone.
+                // Spec 029: the BLE remote of the TV also links to this server. Leave its link alone.
                 val device = gatt.device
                 ignored += device.address
                 Log.i(TAG, "not an iPhone: ignored=${ignored.size}")
@@ -313,7 +313,7 @@ object IphoneLink {
                     Log.i(TAG, "cache refresh: ${refresh(gatt)}")
                     handler.postDelayed({ if (client == gatt) gatt.discoverServices() }, RETRY_MS)
                 } else if (client == gatt) {
-                    // Spec 032: keep the link. iOS shows ANCS after it encrypts the link and then sends Service
+                    // Spec 029: keep the link. iOS shows ANCS after it encrypts the link and then sends Service
                     // Changed (onServiceChanged). A dropped link made iOS stop connecting in the TV check.
                     if (tries == MAX_TRIES) Log.i(TAG, "no ANCS: wait for the iPhone")
                     _state.value = State(Status.NO_ANCS, _state.value.name)
@@ -462,7 +462,7 @@ object IphoneLink {
         Log.w(TAG, "gatt operation refused: code=$lastCode")
         val ctx = app
         if (ctx != null && LinkRules.newClient(_state.value.status == Status.CONNECTED, stalls)) {
-            // Spec 032: after a write fails during the encryption of the link, the client refuses every operation.
+            // Spec 029: after a write fails during the encryption of the link, the client refuses every operation.
             stalls++
             val device = gatt.device
             Log.i(TAG, "new client ($stalls)")

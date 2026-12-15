@@ -4,7 +4,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.le.AdvertiseCallback
 import java.util.UUID
 
-/** Spec 032: a restart of the Bluetooth stack removes the GATT server and the advertisement of Telik. */
+/** Spec 029: a restart of the Bluetooth stack removes the GATT server and the advertisement of Telik. */
 object LinkRules {
     enum class Step { OPEN, CLOSE, NONE }
 
