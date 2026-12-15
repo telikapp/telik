@@ -258,6 +258,11 @@ class LauncherActivity : ComponentActivity() {
     private fun openTelikPage(page: String) =
         open(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, page))
 
+    override fun onDestroy() {
+        if (::guard.isInitialized) guard.onEnd()
+        super.onDestroy()
+    }
+
     override fun onStop() {
         if (::telik.isInitialized) telik.unbind()
         if (::nowPlaying.isInitialized) nowPlaying.stop()
