@@ -39,7 +39,25 @@ class TileLayoutTest {
     }
 
     @Test fun crashGuardDropsAtThree() {
-        assertFalse(CrashGuard.shouldDrop(2))
-        assertTrue(CrashGuard.shouldDrop(3))
+        assertFalse(CrashGuard.shouldDrop(2, otherHomes = 1))
+        assertTrue(CrashGuard.shouldDrop(3, otherHomes = 1))
+    }
+
+    @Test fun crashGuardKeepsHomeWithoutAnotherHome() {
+        assertFalse(CrashGuard.shouldDrop(3, otherHomes = 0))
+        assertFalse(CrashGuard.shouldDrop(10, otherHomes = 0))
+    }
+
+    @Test fun crashGuardRepairsOnlyWithoutAnotherHome() {
+        assertTrue(CrashGuard.shouldRepair(aliasEnabled = false, otherHomes = 0))
+        assertFalse(CrashGuard.shouldRepair(aliasEnabled = false, otherHomes = 1))
+        assertFalse(CrashGuard.shouldRepair(aliasEnabled = true, otherHomes = 0))
+    }
+
+    @Test fun fallbackHomeIsNotAnotherHome() {
+        val own = "dev.telik.tv"
+        assertEquals(0, CrashGuard.countHomes(listOf(own to 0, "com.android.tv.settings" to -1000), own))
+        assertEquals(1, CrashGuard.countHomes(listOf(own to 0, "com.google.android.tvlauncher" to 0), own))
+        assertEquals(0, CrashGuard.countHomes(emptyList(), own))
     }
 }

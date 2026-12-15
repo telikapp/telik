@@ -805,7 +805,7 @@ private fun launcherItems(): List<TvItem> {
         isDefault = HomeRole.isDefault(ctx)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isDefault = HomeRole.isDefault(ctx) }
-    return HomeRole.rows(isDefault).map { row ->
+    return HomeRole.rows(isDefault, remember { io.github.henry753951.airplayremote.launcher.CrashGuard.otherHomes(ctx) }).map { row ->
         when (row) {
             HomeRole.Row.MAKE_DEFAULT -> TvItem(
                 stringResource(R.string.home_make_default), stringResource(R.string.home_make_default_desc),
@@ -822,8 +822,7 @@ private fun launcherItems(): List<TvItem> {
             HomeRole.Row.RESTORE -> TvItem(
                 stringResource(R.string.home_restore_old), stringResource(R.string.home_restore_old_desc),
                 onClick = {
-                    HomeRole.restore(ctx)
-                    Toast.makeText(ctx, R.string.home_restored, Toast.LENGTH_LONG).show()
+                    if (HomeRole.restore(ctx)) Toast.makeText(ctx, R.string.home_restored, Toast.LENGTH_LONG).show()
                     isDefault = HomeRole.isDefault(ctx)
                 },
             )

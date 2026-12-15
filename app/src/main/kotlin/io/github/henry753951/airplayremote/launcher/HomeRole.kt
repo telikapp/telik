@@ -23,9 +23,15 @@ object HomeRole {
         else -> Route.CHOOSER
     }
 
-    /** "Make default" shows only while another app is the Home screen. */
-    fun rows(isDefault: Boolean): List<Row> =
-        if (isDefault) listOf(Row.GLASS, Row.RESTORE) else listOf(Row.MAKE_DEFAULT, Row.GLASS, Row.RESTORE)
+    /**
+     * "Make default" shows only while another app is the Home screen. "Restore" shows only when another
+     * Home screen exists: without one, the system shows only a black screen (spec 032).
+     */
+    fun rows(isDefault: Boolean, otherHomes: Int): List<Row> = buildList {
+        if (!isDefault) add(Row.MAKE_DEFAULT)
+        add(Row.GLASS)
+        if (otherHomes > 0) add(Row.RESTORE)
+    }
 
     fun isDefault(context: Context): Boolean {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -46,7 +52,11 @@ object HomeRole {
     }
 
     /** One path back. Switching the alias off hands Home to the maker screen. */
-    fun restore(context: Context) = CrashGuard(context).setHomeEnabled(false)
+    fun restore(context: Context): Boolean {
+        if (CrashGuard.otherHomes(context) == 0) return false
+        CrashGuard(context).setHomeEnabled(false)
+        return true
+    }
 
     fun glass(context: Context): Boolean = prefs(context).getBoolean(GLASS, true)
 

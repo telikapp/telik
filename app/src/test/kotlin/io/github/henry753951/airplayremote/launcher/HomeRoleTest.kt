@@ -26,7 +26,13 @@ class HomeRoleTest {
 
     @Test
     fun `make default shows only while another app is home`() {
-        assertEquals(listOf(Row.MAKE_DEFAULT, Row.GLASS, Row.RESTORE), HomeRole.rows(isDefault = false))
-        assertEquals(listOf(Row.GLASS, Row.RESTORE), HomeRole.rows(isDefault = true))
+        assertEquals(listOf(Row.MAKE_DEFAULT, Row.GLASS, Row.RESTORE), HomeRole.rows(isDefault = false, otherHomes = 1))
+        assertEquals(listOf(Row.GLASS, Row.RESTORE), HomeRole.rows(isDefault = true, otherHomes = 1))
+    }
+
+    @Test
+    fun `restore hides when no other home exists`() {
+        assertEquals(listOf(Row.GLASS), HomeRole.rows(isDefault = true, otherHomes = 0))
+        assertEquals(listOf(Row.MAKE_DEFAULT, Row.GLASS), HomeRole.rows(isDefault = false, otherHomes = 0))
     }
 }
