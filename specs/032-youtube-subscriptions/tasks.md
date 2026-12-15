@@ -21,3 +21,4 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
   videos in 3 s. The backdrop showed videos of these channels. The MCP tool listed the list, refused a text with no
   channel, removed one handle, and cleared the list. Then the backdrop showed Watch Next again.
 - [x] T012 Release 3.4.0: version 25, tag `v3.4.0`.
+- [x] T013 Renumber the feature folder from 031 to 032: 031 is also `031-iphone-notifications-ux`.
