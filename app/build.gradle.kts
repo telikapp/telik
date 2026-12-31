@@ -115,7 +115,7 @@ tasks.register("applyUxplayPatches") {
             val out = proc.inputStream.bufferedReader().readText()
             return Pair(proc.waitFor(), out)
         }
-        listOf("UxPlay", "openssl-cmake").forEach { component ->
+        listOf("UxPlay", "openssl-cmake", "pair_ap").forEach { component ->
             val patches = file("src/main/cpp/patches/$component").listFiles { f -> f.extension == "patch" }!!.sorted()
             // A later patch changes the lines of an earlier one, so only the last patch in the tree can be reversed.
             // This also works in source archives, where submodules have no Git metadata.

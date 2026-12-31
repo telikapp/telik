@@ -19,6 +19,9 @@ run() {
 }
 
 pair="$cpp/third_party/pair_ap"
+# Gradle applies this patch too, and it accepts a tree that has it.
+fix="$cpp/patches/pair_ap/0001-free-hash-context.patch"
+git -C "$pair" apply --reverse --check "$fix" 2>/dev/null || git -C "$pair" apply "$fix"
 # The pairing code with its library.
 hk() {
   name="$1"
