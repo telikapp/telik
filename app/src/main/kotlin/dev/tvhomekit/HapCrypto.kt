@@ -31,6 +31,7 @@ internal object Tlv {
     const val SEPARATOR = 0xFF
 
     const val ERROR_AUTHENTICATION = 2
+    const val ERROR_MAX_TRIES = 5
     const val ERROR_UNAVAILABLE = 6
 
     fun decode(data: ByteArray): Map<Int, ByteArray> {
@@ -156,7 +157,9 @@ internal class SrpServer(pin: String) {
     private val serverPublic: BigInteger
     private var clientPublic = BigInteger.ZERO
     private var clientProof = ByteArray(0)
-    var sessionKey = ByteArray(0)
+
+    /** null, пока клиент не доказал, что знает код. */
+    var sessionKey: ByteArray? = null
         private set
 
     init {
@@ -174,7 +177,7 @@ internal class SrpServer(pin: String) {
         if (a.mod(N).signum() == 0) return false
         val u = BigInteger(1, HapCrypto.sha512(pad(a), pad(serverPublic)))
         val premaster = a.multiply(verifier.modPow(u, N)).mod(N).modPow(secret, N)
-        sessionKey = HapCrypto.sha512(trim(premaster))
+        val key = HapCrypto.sha512(trim(premaster))
         val hn = BigInteger(1, HapCrypto.sha512(trim(N)))
         val hg = BigInteger(1, HapCrypto.sha512(trim(G)))
         val expected = HapCrypto.sha512(
@@ -183,14 +186,16 @@ internal class SrpServer(pin: String) {
             salt,
             trim(a),
             trim(serverPublic),
-            sessionKey,
+            key,
         )
+        if (!MessageDigestCompare.equal(expected, proof)) return false
         clientPublic = a
         clientProof = expected
-        return MessageDigestCompare.equal(expected, proof)
+        sessionKey = key
+        return true
     }
 
-    fun serverProof() = HapCrypto.sha512(trim(clientPublic), clientProof, sessionKey)
+    fun serverProof() = HapCrypto.sha512(trim(clientPublic), clientProof, checkNotNull(sessionKey))
 
     private fun pad(value: BigInteger): ByteArray {
         val bytes = trim(value)
@@ -202,8 +207,8 @@ internal class SrpServer(pin: String) {
         return if (bytes.size > 1 && bytes[0].toInt() == 0) bytes.copyOfRange(1, bytes.size) else bytes
     }
 
-    private companion object {
-        const val LENGTH = 384
+    companion object {
+        private const val LENGTH = 384
         val G: BigInteger = BigInteger.valueOf(5)
         val N = BigInteger(
             "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA6" +

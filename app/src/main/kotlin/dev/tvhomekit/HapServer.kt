@@ -3,10 +3,14 @@ package dev.tvhomekit
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.IOException
 import java.io.InputStream
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,57 +18,109 @@ private const val TAG = "TvHomeKit"
 private const val JSON = "application/hap+json"
 private const val PAIRING = "application/pairing+tlv8"
 private const val MAX_FRAME = 1024
+private const val MAX_HEAD = 16 * 1024
+private const val MAX_BODY = 64 * 1024
+private const val MAX_CONNECTIONS = 64
+
+/** Столько неверных кодов разрешает спецификация HomeKit. Дальше сопряжение закрыто до перезапуска. */
+private const val MAX_WRONG_PINS = 100
+
+/** Время на ввод кода. После проверки ключей соединение живёт без срока: так работает iPhone. */
+private const val UNVERIFIED_TIMEOUT_MS = 300_000
+private const val ACCEPT_RETRY_MS = 100L
 
 internal class HapServer(
-    private val store: Store,
+    private val store: PairingStore,
     private val database: HapDatabase,
     private val onPairingChanged: () -> Unit,
 ) {
     private val connections = CopyOnWriteArrayList<Connection>()
-    private var setup: SrpServer? = null
+    private val wrongPins = AtomicInteger()
+
+    /** Android запрещает сеть в главном потоке, а события приходят именно оттуда. */
+    private val events = Executors.newSingleThreadExecutor { Thread(it, "hap-events") }
     private val longTermPublic = HapCrypto.ed25519Public(store.seed)
     private val accessoryId = store.mac.toByteArray()
 
-    fun start(port: Int) {
+    /** Возвращает порт: для порта 0 его выбирает система. */
+    fun start(port: Int): Int {
         val server = ServerSocket(port)
         Thread({
-            while (true) {
-                val socket = server.accept()
-                socket.tcpNoDelay = true
-                Thread({ Connection(socket).run() }, "hap-connection").start()
+            while (!server.isClosed) {
+                try {
+                    accept(server.accept())
+                } catch (e: IOException) {
+                    Log.w(TAG, "Соединение не принято: $e")
+                    Thread.sleep(ACCEPT_RETRY_MS)
+                }
             }
         }, "hap-accept").start()
+        return server.localPort
+    }
+
+    private fun accept(socket: Socket) {
+        if (connections.size >= MAX_CONNECTIONS) {
+            Log.w(TAG, "Слишком много соединений")
+            socket.close()
+            return
+        }
+        socket.tcpNoDelay = true
+        socket.keepAlive = true
+        socket.soTimeout = UNVERIFIED_TIMEOUT_MS
+        val connection = Connection(socket)
+        connections += connection
+        Thread(connection::run, "hap-connection").start()
     }
 
     fun notifyChanged(iid: Int) {
-        connections.forEach { it.sendEvent(iid) }
+        events.execute { connections.forEach { it.sendEvent(iid) } }
+    }
+
+    /** Удалённый пользователь теряет доступ сразу, а не после обрыва связи. */
+    private fun closeRemoved() {
+        connections.filter { it.isRemoved() }.forEach { it.close() }
     }
 
     private inner class Connection(private val socket: Socket) {
         private val output = socket.getOutputStream()
         private val input = socket.getInputStream()
         private var readKey: ByteArray? = null
+
+        @Volatile
         private var writeKey: ByteArray? = null
         private var readCounter = 0L
         private var writeCounter = 0L
         private var decrypted = ByteArray(0)
+        private var decryptedOffset = 0
+
+        /** Своё у каждого соединения: чужая попытка не сбивает сопряжение. */
+        private var setup: SrpServer? = null
+
+        /** Кто прошёл проверку ключей. */
+        @Volatile
+        private var user: String? = null
         private var curve: HapCrypto.Curve? = null
         private var peerCurve = ByteArray(0)
         private var verifyKey = ByteArray(0)
         private var shared = ByteArray(0)
-        private val subscriptions = HashSet<Int>()
+        private val subscriptions: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+        fun isRemoved() = user?.let { it !in store.users() } == true
+
+        fun close() {
+            runCatching { socket.close() }
+        }
 
         fun run() {
-            connections += this
             try {
-                while (true) handle(readRequest())
+                while (true) handle(HapRequest.read(::nextByte))
             } catch (e: EOFException) {
                 Log.d(TAG, "Клиент отключился")
             } catch (e: Exception) {
                 Log.w(TAG, "Соединение закрыто: $e")
             } finally {
                 connections -= this
-                runCatching { socket.close() }
+                close()
             }
         }
 
@@ -81,34 +137,19 @@ internal class HapServer(
 
         private fun nextByte(): Int {
             val key = readKey ?: return input.read().also { if (it < 0) throw EOFException() }
-            if (decrypted.isEmpty()) {
+            if (decryptedOffset == decrypted.size) {
                 val header = readExact(input, 2)
                 val length = (header[0].toInt() and 0xFF) or ((header[1].toInt() and 0xFF) shl 8)
                 val sealed = readExact(input, length + 16)
                 decrypted = HapCrypto.open(key, HapCrypto.nonce(readCounter++), sealed, header)
-                    ?: throw IllegalStateException("Неверный код подлинности кадра")
+                    ?: throw IOException("Неверный код подлинности кадра")
+                decryptedOffset = 0
+                if (decrypted.isEmpty()) throw IOException("Пустой кадр")
             }
-            val value = decrypted[0].toInt() and 0xFF
-            decrypted = decrypted.copyOfRange(1, decrypted.size)
-            return value
+            return decrypted[decryptedOffset++].toInt() and 0xFF
         }
 
-        private fun readRequest(): Request {
-            val head = ByteArrayOutputStream()
-            while (!head.toByteArray().endsWith("\r\n\r\n")) head.write(nextByte())
-            val lines = String(head.toByteArray()).split("\r\n")
-            val (method, target) = lines[0].split(" ")
-            val length = lines.firstOrNull { it.startsWith("content-length:", ignoreCase = true) }
-                ?.substringAfter(':')?.trim()?.toInt() ?: 0
-            return Request(method, target, ByteArray(length) { nextByte().toByte() })
-        }
-
-        private fun ByteArray.endsWith(tail: String): Boolean {
-            val bytes = tail.toByteArray()
-            return size >= bytes.size && copyOfRange(size - bytes.size, size).contentEquals(bytes)
-        }
-
-        private fun handle(request: Request) {
+        private fun handle(request: HapRequest) {
             val path = request.target.substringBefore('?')
             val secure = readKey != null
             when {
@@ -116,7 +157,10 @@ internal class HapServer(
                 path == "/pair-verify" -> pairVerify(Tlv.decode(request.body))
                 path == "/identify" -> respond(if (store.hasUser()) 400 else 204)
                 !secure -> respond(470)
-                path == "/pairings" -> respond(200, PAIRING, pairings(Tlv.decode(request.body)))
+                path == "/pairings" -> {
+                    respond(200, PAIRING, pairings(Tlv.decode(request.body)))
+                    closeRemoved()
+                }
                 path == "/accessories" -> respond(200, JSON, database.accessories().toString().toByteArray())
                 path == "/characteristics" && request.method == "GET" -> readCharacteristics(request.target)
                 path == "/characteristics" && request.method == "PUT" -> writeCharacteristics(request.body)
@@ -199,6 +243,7 @@ internal class HapServer(
             return when (state) {
                 1 -> {
                     if (store.hasUser()) return failure(2, Tlv.ERROR_UNAVAILABLE)
+                    if (wrongPins.get() >= MAX_WRONG_PINS) return failure(2, Tlv.ERROR_MAX_TRIES)
                     val srp = SrpServer(store.pin).also { setup = it }
                     Tlv.encode(
                         Tlv.STATE to Tlv.state(2),
@@ -210,6 +255,8 @@ internal class HapServer(
                     val srp = setup ?: return failure(4, Tlv.ERROR_AUTHENTICATION)
                     if (!srp.verifyClient(tlv.getValue(Tlv.PUBLIC_KEY), tlv.getValue(Tlv.PROOF))) {
                         Log.w(TAG, "Неверный код сопряжения")
+                        wrongPins.incrementAndGet()
+                        setup = null
                         return failure(4, Tlv.ERROR_AUTHENTICATION)
                     }
                     Tlv.encode(Tlv.STATE to Tlv.state(4), Tlv.PROOF to srp.serverProof())
@@ -220,23 +267,28 @@ internal class HapServer(
         }
 
         private fun finishSetup(tlv: Map<Int, ByteArray>): ByteArray {
-            val srp = setup ?: return failure(6, Tlv.ERROR_AUTHENTICATION)
-            val key = HapCrypto.hkdf(srp.sessionKey, "Pair-Setup-Encrypt-Salt", "Pair-Setup-Encrypt-Info")
+            val srp = setup.also { setup = null }
+            // Ключ есть только после верного кода. Без этой проверки сопряжение проходило без кода.
+            val sessionKey = srp?.sessionKey ?: return failure(6, Tlv.ERROR_AUTHENTICATION)
+            val key = HapCrypto.hkdf(sessionKey, "Pair-Setup-Encrypt-Salt", "Pair-Setup-Encrypt-Info")
             val plain = HapCrypto.open(key, HapCrypto.nonce("PS-Msg05"), tlv.getValue(Tlv.ENCRYPTED))
                 ?: return failure(6, Tlv.ERROR_AUTHENTICATION)
             val client = Tlv.decode(plain)
             val id = client.getValue(Tlv.IDENTIFIER)
             val publicKey = client.getValue(Tlv.PUBLIC_KEY)
             val proof = HapCrypto.hkdf(
-                srp.sessionKey, "Pair-Setup-Controller-Sign-Salt", "Pair-Setup-Controller-Sign-Info",
+                sessionKey, "Pair-Setup-Controller-Sign-Salt", "Pair-Setup-Controller-Sign-Info",
             ) + id + publicKey
             if (!HapCrypto.ed25519Verify(publicKey, proof, client.getValue(Tlv.SIGNATURE))) {
                 return failure(6, Tlv.ERROR_AUTHENTICATION)
             }
-            store.createUser(String(id), publicKey, true)
-            setup = null
+            synchronized(store) {
+                if (store.hasUser()) return failure(6, Tlv.ERROR_UNAVAILABLE)
+                store.createUser(String(id), publicKey, true)
+            }
+            wrongPins.set(0)
             val info = HapCrypto.hkdf(
-                srp.sessionKey, "Pair-Setup-Accessory-Sign-Salt", "Pair-Setup-Accessory-Sign-Info",
+                sessionKey, "Pair-Setup-Accessory-Sign-Salt", "Pair-Setup-Accessory-Sign-Info",
             ) + accessoryId + longTermPublic
             val reply = Tlv.encode(
                 Tlv.IDENTIFIER to accessoryId,
@@ -288,6 +340,8 @@ internal class HapServer(
                         return
                     }
                     respond(200, PAIRING, Tlv.encode(Tlv.STATE to Tlv.state(4)))
+                    user = id?.let { String(it) }
+                    socket.soTimeout = 0
                     writeKey = HapCrypto.hkdf(shared, "Control-Salt", "Control-Read-Encryption-Key")
                     readKey = HapCrypto.hkdf(shared, "Control-Salt", "Control-Write-Encryption-Key")
                 }
@@ -296,6 +350,8 @@ internal class HapServer(
         }
 
         private fun pairings(tlv: Map<Int, ByteArray>): ByteArray {
+            // Список и состав пользователей меняет только администратор.
+            if (user?.let(store::userIsAdmin) != true) return failure(2, Tlv.ERROR_AUTHENTICATION)
             when (tlv[Tlv.METHOD]?.firstOrNull()?.toInt()) {
                 3 -> {
                     val admin = (tlv[Tlv.PERMISSIONS]?.firstOrNull()?.toInt() ?: 0) == 1
@@ -303,6 +359,8 @@ internal class HapServer(
                 }
                 4 -> {
                     store.removeUser(String(tlv.getValue(Tlv.IDENTIFIER)))
+                    // Без администратора телевизор нельзя ни добавить снова, ни сбросить.
+                    if (store.users().none(store::userIsAdmin)) store.users().forEach(store::removeUser)
                     onPairingChanged()
                 }
                 5 -> {
@@ -324,7 +382,26 @@ internal class HapServer(
             Tlv.encode(Tlv.STATE to Tlv.state(state), Tlv.ERROR to byteArrayOf(code.toByte()))
     }
 
-    private class Request(val method: String, val target: String, val body: ByteArray)
+}
+
+/** Запрос HTTP с пределами размера: длину присылает клиент, и верить ей нельзя. */
+internal class HapRequest(val method: String, val target: String, val body: ByteArray) {
+    companion object {
+        fun read(next: () -> Int): HapRequest {
+            val head = StringBuilder()
+            while (!head.endsWith("\r\n\r\n")) {
+                if (head.length >= MAX_HEAD) throw IOException("Слишком длинный заголовок")
+                head.append(next().toChar())
+            }
+            val lines = head.split("\r\n")
+            val start = lines[0].split(" ")
+            if (start.size < 2) throw IOException("Неверная строка запроса")
+            val length = lines.firstOrNull { it.startsWith("content-length:", ignoreCase = true) }
+                ?.substringAfter(':')?.trim()?.let { it.toIntOrNull() ?: -1 } ?: 0
+            if (length !in 0..MAX_BODY) throw IOException("Неверная длина запроса")
+            return HapRequest(start[0], start[1], ByteArray(length) { next().toByte() })
+        }
+    }
 }
 
 internal fun toBoolean(value: Any?): Boolean = when (value) {

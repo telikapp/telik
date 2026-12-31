@@ -4,8 +4,22 @@ import android.content.Context
 import android.util.Base64
 import java.security.SecureRandom
 
+/** Ключи и сопряжения, которые нужны серверу HomeKit. Отдельный интерфейс даёт проверить сервер без Android. */
+internal interface PairingStore {
+    val pin: String
+    val mac: String
+    val seed: ByteArray
+
+    fun users(): List<String>
+    fun createUser(id: String, publicKey: ByteArray, admin: Boolean)
+    fun removeUser(id: String)
+    fun userPublicKey(id: String): ByteArray?
+    fun userIsAdmin(id: String): Boolean
+    fun hasUser() = users().isNotEmpty()
+}
+
 /** Ключи HomeKit, сопряжения и номера входов: всё это должно переживать перезагрузку. */
-class Store(context: Context) {
+class Store(context: Context) : PairingStore {
     private val prefs = context.getSharedPreferences("homekit", Context.MODE_PRIVATE)
 
     init {
@@ -19,12 +33,10 @@ class Store(context: Context) {
         }
     }
 
-    val pin: String get() = prefs.getString("pin", null)!!
-    internal val mac: String get() = prefs.getString("mac", null)!!
+    override val pin: String get() = prefs.getString("pin", null)!!
+    override val mac: String get() = prefs.getString("mac", null)!!
     internal val setupId: String get() = prefs.getString("setupId", null)!!
-    internal val seed: ByteArray get() = decode(prefs.getString("key", null)!!)
-
-    fun hasUser() = users().isNotEmpty()
+    override val seed: ByteArray get() = decode(prefs.getString("key", null)!!)
 
     /** Формат полезной нагрузки QR-кода HomeKit: категория, признак IP и код. */
     fun setupUri(category: Int): String {
@@ -32,19 +44,19 @@ class Store(context: Context) {
         return "X-HM://" + code.toString(36).padStart(9, '0').uppercase() + setupId
     }
 
-    internal fun users() = prefs.all.keys.filter { it.startsWith(USER) }.map { it.removePrefix(USER) }
+    override fun users() = prefs.all.keys.filter { it.startsWith(USER) }.map { it.removePrefix(USER) }
 
-    internal fun createUser(id: String, publicKey: ByteArray, admin: Boolean) {
+    override fun createUser(id: String, publicKey: ByteArray, admin: Boolean) {
         prefs.edit().putString(USER + id, encode(publicKey)).putBoolean("admin:$id", admin).commit()
     }
 
-    internal fun removeUser(id: String) {
+    override fun removeUser(id: String) {
         prefs.edit().remove(USER + id).remove("admin:$id").commit()
     }
 
-    internal fun userPublicKey(id: String) = prefs.getString(USER + id, null)?.let(::decode)
+    override fun userPublicKey(id: String) = prefs.getString(USER + id, null)?.let(::decode)
 
-    internal fun userIsAdmin(id: String) = prefs.getBoolean("admin:$id", true)
+    override fun userIsAdmin(id: String) = prefs.getBoolean("admin:$id", true)
 
     internal fun inputId(packageName: String): Int {
         val key = "input:$packageName"
