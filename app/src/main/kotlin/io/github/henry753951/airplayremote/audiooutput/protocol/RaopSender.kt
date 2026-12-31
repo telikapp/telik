@@ -50,8 +50,6 @@ class RaopSender(
         private const val RATE = 44100
         private const val CHANNELS = 2
         private const val BACKLOG_SIZE = 2048
-        private const val RS_TAPS = 64
-        private const val RS_PHASES = 256
         private const val AUDIO_TX_MAX = 1024
     }
 
@@ -151,7 +149,7 @@ class RaopSender(
     private var controlPort = 0
     private var eventPort = 0
     private var startTs = 0L
-    private var framesSent = 0L
+    @Volatile private var framesSent = 0L
     private var seq = 0
     private var firstAudio = true
     private var pendingVolumeDb = -1000.0
@@ -218,11 +216,7 @@ class RaopSender(
     private val txDrops = java.util.concurrent.atomic.AtomicLong()
 
     // Resampler state (capture rate -> 44100, windowed-sinc polyphase FIR)
-    private var rsHist = ShortArray(0)
-    private var rsHistFrames = 0
-    private var rsPos = 0.0
-    private var rsRate = 0
-    private var rsKernel = FloatArray(0)
+    private val resampler = StereoResampler(RATE)
 
     // ------------------------------------------------------------------
 
@@ -235,11 +229,7 @@ class RaopSender(
             volumeDirty = false
             lastVolumeSentAt = 0L
         }
-        rsHist = ShortArray(0)
-        rsHistFrames = 0
-        rsPos = 0.0
-        rsRate = 0
-        rsKernel = FloatArray(0)
+        resampler.reset()
         captureRate = 0.0
         adaptiveRedundancy = false
         lossStorm = false
@@ -285,120 +275,8 @@ class RaopSender(
     @Synchronized
     fun pushPcm(samples: ShortArray, rate: Int) {
         if (!running) return
-        if (rate == RATE) {
-            ring.write(samples)
-            return
-        }
-        if (rate <= 0) return
-        if (rate != rsRate) {
-            rsRate = rate
-            rsHist = ShortArray(0)
-            rsHistFrames = 0
-            rsPos = 0.0
-            rsKernel = buildResampleKernel(rate)
-        }
-        if (rsKernel.isEmpty()) return
-
-        val step = rate.toDouble() / RATE
-        val n = samples.size / 2
-        if (n <= 0) return
-        val h = rsHistFrames
-        val m = h + n
-        val out = ShortArray((n.toLong() * RATE / rate).toInt() + 64)
-        var produced = 0
-        while (produced < out.size) {
-            val i0 = rsPos.toInt()
-            if (i0 + 32 >= m) break
-            val frac = rsPos - i0
-            val phase = ((frac * (RS_PHASES - 1)).toInt()).coerceIn(0, RS_PHASES - 1)
-            val kBase = phase * RS_TAPS
-            val srcBase = i0 - 31
-            var l = 0.0
-            var r = 0.0
-            var k = kBase
-            for (t in 0 until RS_TAPS) {
-                val idx = srcBase + t
-                if (idx < 0 || idx >= m) {
-                    k++
-                    continue
-                }
-                val g = rsKernel[k++].toDouble()
-                val s = if (idx < h) idx * 2 else (idx - h) * 2
-                l += (if (idx < h) rsHist[s].toInt() else samples[s].toInt()) * g
-                r += (if (idx < h) rsHist[s + 1].toInt() else samples[s + 1].toInt()) * g
-            }
-            out[produced++] = clamp16(l)
-            out[produced++] = clamp16(r)
-            rsPos += step
-        }
-
-        // 保留下一输出仍需的尾部帧（内核左侧 -31 帧 + 未消费的未来帧），丢弃已消费的帧
-        val nextNeed = rsPos.toInt() - 31
-        val drop = if (nextNeed > 0) minOf(nextNeed, m) else 0
-        val keep = m - drop
-        if (keep > 0) {
-            val hist = ShortArray(keep * 2)
-            for (i in 0 until keep) {
-                val src = drop + i
-                val s = if (src < h) src * 2 else (src - h) * 2
-                hist[i * 2] = if (src < h) rsHist[s] else samples[s]
-                hist[i * 2 + 1] = if (src < h) rsHist[s + 1] else samples[s + 1]
-            }
-            rsHist = hist
-            rsHistFrames = keep
-        } else {
-            rsHist = ShortArray(0)
-            rsHistFrames = 0
-        }
-        rsPos -= drop
-        if (produced > 0) ring.write(out.copyOf(produced))
-    }
-
-    private fun clamp16(v: Double): Short {
-        val i = when {
-            v > 32767.0 -> 32767
-            v < -32768.0 -> -32768
-            else -> v.toInt()
-        }
-        return i.toShort()
-    }
-
-    /**
-     * 预计算 windowed-sinc 多相内核（Blackman-Harris，64 抽头 / 256 相），
-     * 相对原来的线性插值，高频衰减与混叠明显改善。
-     */
-    private fun buildResampleKernel(rate: Int): FloatArray {
-        val outRate = RATE.toDouble()
-        val inRate = rate.toDouble()
-        // 截止频率取输出奈奎斯特的 0.95，归一化到输入采样率
-        val cutoff = (outRate / 2.0 * 0.95) / inRate
-        if (cutoff <= 0.0 || cutoff >= 0.5) return FloatArray(0)
-        val table = FloatArray(RS_PHASES * RS_TAPS)
-        val half = RS_TAPS / 2.0 - 0.5
-        for (p in 0 until RS_PHASES) {
-            val f = p / (RS_PHASES - 1.0)
-            val row = p * RS_TAPS
-            var sum = 0.0
-            for (t in 0 until RS_TAPS) {
-                val dist = (t - 31) - f
-                val x = 2.0 * Math.PI * cutoff * dist
-                val sinc = if (Math.abs(dist) < 1e-9) 2.0 * cutoff else Math.sin(x) / x
-                val u = dist / half
-                val win = if (Math.abs(u) <= 1.0) {
-                    0.35875 + 0.48829 * Math.cos(Math.PI * u) +
-                        0.14128 * Math.cos(2.0 * Math.PI * u) +
-                        0.01168 * Math.cos(3.0 * Math.PI * u)
-                } else 0.0
-                val w = sinc * win
-                table[row + t] = w.toFloat()
-                sum += w
-            }
-            if (Math.abs(sum) > 1e-9) {
-                val norm = 1.0 / sum
-                for (t in 0 until RS_TAPS) table[row + t] = (table[row + t] * norm).toFloat()
-            }
-        }
-        return table
+        val pcm = resampler.process(samples, rate)
+        if (pcm.isNotEmpty()) ring.write(pcm)
     }
 
     // ------------------------------------------------------------------
@@ -769,7 +647,7 @@ class RaopSender(
         s.soTimeout = 2000
         eventSock = s
         listener.onLog("事件通道已打开 -> ${device.host}:$eventPort")
-        eventThread = Thread({ eventLoop() }, "raop-event").also { it.start() }
+        eventThread = ioThread("raop-event") { eventLoop() }.also { it.start() }
     }
 
     private fun ap2Record() {
@@ -1106,22 +984,8 @@ class RaopSender(
         val data = plainRxBuf.toByteArray()
         val headEnd = findHeadEnd(data) ?: return null
         debugLog("parseControlResponse: 找到响应头, 缓冲=${data.size}B")
-        val head = String(data, 0, headEnd, Charsets.US_ASCII)
-        val lines = head.split("\r\n")
-        if (lines.isEmpty()) return null
-        val statusLine = lines[0]
-        val parts = statusLine.split(" ")
-        val code = parts.getOrNull(1)?.toIntOrNull() ?: return null
-        val headers = HashMap<String, String>()
-        for (i in 1 until lines.size) {
-            val colon = lines[i].indexOf(':')
-            if (colon > 0) {
-                headers[lines[i].substring(0, colon).trim().lowercase(Locale.US)] =
-                    lines[i].substring(colon + 1).trim()
-            }
-        }
-        val contentLen = responseBodyLength(headers["content-length"])
-        val cseq = headers["cseq"]?.toIntOrNull()
+        val head = RtspHead.parse(String(data, 0, headEnd, Charsets.US_ASCII))
+        val contentLen = head.bodyLength
         val total = headEnd + 4 + contentLen
         if (data.size < total) {
             listener.onLog("解析: 响应头完整但 body 不完整 (需要 $total, 已有 ${data.size})")
@@ -1131,8 +995,8 @@ class RaopSender(
         val rem = data.copyOfRange(total, data.size)
         plainRxBuf.reset()
         plainRxBuf.write(rem)
-        debugLog("parseControlResponse: 消费响应 code=$code body=${body.size}B 剩余=${rem.size}B")
-        return ControlResponse(code, headers, body, statusLine, cseq)
+        debugLog("parseControlResponse: 消费响应 code=${head.code} body=${body.size}B 剩余=${rem.size}B")
+        return ControlResponse(head.code, head.headers, body, head.statusLine, head.cseq)
     }
 
     private fun debugLog(msg: String) {
@@ -1185,8 +1049,17 @@ class RaopSender(
     // ------------------------------------------------------------------
     // Event channel keep-alive
 
+    /** A stop can close the socket before the thread starts. The first call on it then throws, and that is a normal end. */
+    private fun ioThread(name: String, block: () -> Unit) = Thread({
+        try {
+            block()
+        } catch (e: IOException) {
+            listener.onLog("$name ended: ${e.javaClass.simpleName}")
+        }
+    }, name)
+
     private fun eventLoop() {
-        val input = eventSock!!.getInputStream()
+        val input = (eventSock ?: return).getInputStream()
         val plainBuf = ByteArrayOutputStream()
         val lenBytes = ByteArray(2)
         var lenHave = 0
@@ -1532,8 +1405,8 @@ class RaopSender(
     }
 
     private fun startUdpReaders() {
-        udpControlThread = Thread({ udpControlLoop() }, "raop-udp-control").also { it.start() }
-        udpTimingThread = Thread({ udpTimingLoop() }, "raop-udp-timing").also { it.start() }
+        udpControlThread = ioThread("raop-udp-control") { udpControlLoop() }.also { it.start() }
+        udpTimingThread = ioThread("raop-udp-timing") { udpTimingLoop() }.also { it.start() }
     }
 
     private fun udpControlLoop() {
