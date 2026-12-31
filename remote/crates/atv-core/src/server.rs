@@ -12,10 +12,10 @@ use std::time::Duration;
 
 #[cfg(not(target_os = "macos"))]
 use mdns_sd::{ServiceDaemon, ServiceInfo};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::net::tcp::OwnedReadHalf;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{watch, Mutex};
+use tokio::sync::{watch, Mutex, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinHandle;
 use tracing::{debug, info, warn};
 
@@ -43,6 +43,9 @@ pub fn detect_mac_computer_name() -> Option<String> {
         Some(name)
     }
 }
+
+/// One mDNS service: the type, the port and the TXT records.
+type Service<'a> = (&'a str, u16, Vec<(&'a str, &'a str)>);
 
 /// Default device name: uses local Mac computer name on macOS, otherwise "Mac Remote".
 pub fn default_device_name() -> String {
@@ -263,7 +266,7 @@ impl AtvServer {
         };
 
         let route_id = crate::tv_state::airplay_id();
-        let mut services: Vec<(&str, u16, Vec<(&str, &str)>)> = vec![
+        let mut services: Vec<Service> = vec![
             (
                 "_mediaremotetv._tcp.local.",
                 mrp_port,
@@ -576,6 +579,70 @@ pub fn detect_local_ip() -> Result<Ipv4Addr> {
     ))
 }
 
+/// Limits for clients that are not paired (spec 033 US1).
+const MAX_CLIENTS: usize = 64;
+const IO_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_FRAME_LENGTH: usize = 2 * 1024 * 1024;
+const MAX_UNVERIFIED_FRAME_LENGTH: usize = 64 * 1024;
+
+/// Accepts the next client, with a pause after an error: at the limit of open files the
+/// error comes back at once, and the loop would use a full core. A client above the limit is closed.
+async fn accept(
+    listener: &TcpListener,
+    slots: &Arc<Semaphore>,
+    name: &str,
+) -> (TcpStream, OwnedSemaphorePermit) {
+    loop {
+        match listener.accept().await {
+            Ok((stream, _)) => match slots.clone().try_acquire_owned() {
+                Ok(slot) => return (stream, slot),
+                Err(_) => warn!("too many {name} clients"),
+            },
+            Err(e) => {
+                warn!("{name} accept failed: {e}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        }
+    }
+}
+
+struct Frame {
+    kind: FrameType,
+    header: [u8; 4],
+    payload: Vec<u8>,
+}
+
+/// Reads one frame. `Ok(None)` is a normal end of the connection. The error is the reason for the log.
+async fn read_frame<R: AsyncRead + Unpin>(
+    reader: &mut R,
+    max_length: usize,
+) -> std::result::Result<Option<Frame>, String> {
+    let mut header = [0u8; 4];
+    if let Err(e) = reader.read_exact(&mut header).await {
+        return match e.kind() {
+            std::io::ErrorKind::UnexpectedEof => Ok(None),
+            _ => Err(format!("error:{e}")),
+        };
+    }
+    let kind = FrameType::from_u8(header[0])
+        .ok_or_else(|| format!("error:unknown frame type {}", header[0]))?;
+    let length = u32::from_be_bytes([0, header[1], header[2], header[3]]) as usize;
+    if length > max_length {
+        return Err(format!("error:frame too large ({length} bytes)"));
+    }
+    let mut payload = vec![0u8; length];
+    reader
+        .read_exact(&mut payload)
+        .await
+        .map_err(|e| format!("incomplete_frame:{e}"))?;
+    Ok(Some(Frame {
+        kind,
+        header,
+        payload,
+    }))
+}
+
+#[expect(clippy::too_many_arguments, reason = "the parts of the server state, used once")]
 async fn companion_loop(
     listener: TcpListener,
     identity: DeviceIdentity,
@@ -591,16 +658,11 @@ async fn companion_loop(
         24 * 3600,
     ))));
     let active_tracker = Arc::new(Mutex::new(ActiveConnectionTracker::new()));
+    let slots = Arc::new(Semaphore::new(MAX_CLIENTS));
 
     loop {
-        let stream = tokio::select! {
-            accepted = listener.accept() => match accepted {
-                Ok((stream, _)) => stream,
-                Err(e) => {
-                    warn!("companion accept failed: {e}");
-                    continue;
-                }
-            },
+        let (stream, slot) = tokio::select! {
+            accepted = accept(&listener, &slots, "companion") => accepted,
             _ = shutdown.changed() => break,
         };
         let identity = identity.clone();
@@ -613,6 +675,7 @@ async fn companion_loop(
         let pairings = pairings.clone();
         let mut client_shutdown = shutdown.clone();
         tokio::spawn(async move {
+            let _slot = slot;
             tokio::select! {
                 _ = handle_companion(stream, identity, pin, delegate, inspector, trackpad_mode, mouse_mode, registry, active_tracker, pairings) => {},
                 _ = client_shutdown.changed() => {},
@@ -629,6 +692,7 @@ async fn wait_for_data(reader: &mut OwnedReadHalf) -> std::io::Result<usize> {
     reader.peek(&mut probe).await
 }
 
+#[expect(clippy::too_many_arguments, reason = "the parts of the server state, used once")]
 async fn handle_companion(
     stream: TcpStream,
     identity: DeviceIdentity,
@@ -687,8 +751,6 @@ async fn handle_companion(
     let mut media_flags = crate::tv_state::subscribe();
     let mut now_playing = crate::now_playing::subscribe();
 
-    const MAX_FRAME_LENGTH: usize = 2 * 1024 * 1024; // 2MB protection against malformed frames
-
     loop {
         let deadline = *timeout_deadline.lock().await;
         let timeout_fut = async {
@@ -700,7 +762,6 @@ async fn handle_companion(
             }
         };
 
-        let mut header = [0u8; 4];
         tokio::select! {
             res = wait_for_data(&mut reader) => {
                 if let Err(e) = res {
@@ -747,33 +808,35 @@ async fn handle_companion(
                     info!("companion connection from {peer} timed out without remote session; closing to free channel");
                     break;
                 }
+                // The session started in time. A deadline in the past would end each wait at once.
+                *timeout_deadline.lock().await = None;
                 continue;
             }
         }
-        if let Err(e) = reader.read_exact(&mut header).await {
-            if e.kind() != std::io::ErrorKind::UnexpectedEof {
-                disconnect_reason = format!("error:{e}");
-            }
-            break;
-        }
-        let Some(frame_type) = FrameType::from_u8(header[0]) else {
-            disconnect_reason = format!("error:unknown frame type {}", header[0]);
-            warn!("unknown frame type {}", header[0]);
-            break;
+        let max_length = if session.is_verified() {
+            MAX_FRAME_LENGTH
+        } else {
+            MAX_UNVERIFIED_FRAME_LENGTH
         };
-        let length = u32::from_be_bytes([0, header[1], header[2], header[3]]) as usize;
-        if length > MAX_FRAME_LENGTH {
-            disconnect_reason = format!("error:frame too large ({length} bytes)");
-            warn!("companion frame exceeds limit: {length} bytes from {peer}");
-            break;
-        }
-        let mut payload = vec![0u8; length];
-        if let Err(e) = reader.read_exact(&mut payload).await {
-            disconnect_reason = format!("incomplete_frame:{e}");
-            break;
-        }
-        debug!("companion frame={:?} length={length}", frame_type);
-        if let Err(e) = session.handle_frame(frame_type, &payload, &header).await {
+        let read = tokio::time::timeout(IO_TIMEOUT, read_frame(&mut reader, max_length)).await;
+        let frame = match read {
+            Ok(Ok(Some(frame))) => frame,
+            Ok(Ok(None)) => break,
+            Ok(Err(reason)) => {
+                warn!("companion frame from {peer}: {reason}");
+                disconnect_reason = reason;
+                break;
+            }
+            Err(_) => {
+                disconnect_reason = "frame_timeout".to_string();
+                break;
+            }
+        };
+        debug!("companion frame={:?} length={}", frame.kind, frame.payload.len());
+        if let Err(e) = session
+            .handle_frame(frame.kind, &frame.payload, &frame.header)
+            .await
+        {
             disconnect_reason = format!("error:{e}");
             warn!("companion error: {e}");
             break;
@@ -808,15 +871,10 @@ async fn ui_loop(
     device_name: String,
     mut shutdown: watch::Receiver<bool>,
 ) {
+    let slots = Arc::new(Semaphore::new(MAX_CLIENTS));
     loop {
-        let stream = tokio::select! {
-            accepted = listener.accept() => match accepted {
-                Ok((stream, _)) => stream,
-                Err(e) => {
-                    warn!("UI accept failed: {e}");
-                    continue;
-                }
-            },
+        let (stream, slot) = tokio::select! {
+            accepted = accept(&listener, &slots, "UI") => accepted,
             _ = shutdown.changed() => break,
         };
         let inspector = inspector.clone();
@@ -824,14 +882,18 @@ async fn ui_loop(
         let trackpad_mode = trackpad_mode.clone();
         let mouse_mode = mouse_mode.clone();
         let device_name = device_name.clone();
-        tokio::spawn(handle_ui_client(
-            stream,
-            inspector,
-            delegate,
-            trackpad_mode,
-            mouse_mode,
-            device_name,
-        ));
+        tokio::spawn(async move {
+            let _slot = slot;
+            handle_ui_client(
+                stream,
+                inspector,
+                delegate,
+                trackpad_mode,
+                mouse_mode,
+                device_name,
+            )
+            .await;
+        });
     }
 }
 
@@ -1025,7 +1087,6 @@ async fn handle_ui_client(
                 new_mode.is_mouse()
             );
             let _ = stream.write_all(resp.as_bytes()).await;
-            return;
         }
         ("POST", "/api/touchpad_settings")
         | ("POST", "/api/mouse_settings")
@@ -1127,7 +1188,6 @@ async fn handle_ui_client(
                 cur_mode.as_str(), is_mouse, device_name, speed, accel, verbose_events, screen_json, client_conn, peer_json, session_ready, audio_json
             );
             let _ = stream.write_all(resp.as_bytes()).await;
-            return;
         }
         ("GET", "/favicon.ico") => {
             let resp = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n";
@@ -1197,18 +1257,16 @@ fn extract_bool_from_json(json: &str, key: &str) -> Option<bool> {
 }
 
 async fn mrp_loop(listener: TcpListener, mut shutdown: watch::Receiver<bool>) {
+    let slots = Arc::new(Semaphore::new(MAX_CLIENTS));
     loop {
-        let stream = tokio::select! {
-            accepted = listener.accept() => match accepted {
-                Ok((stream, _)) => stream,
-                Err(e) => {
-                    warn!("MRP accept failed: {e}");
-                    continue;
-                }
-            },
+        let (stream, slot) = tokio::select! {
+            accepted = accept(&listener, &slots, "MRP") => accepted,
             _ = shutdown.changed() => break,
         };
-        tokio::spawn(handle_mrp(stream));
+        tokio::spawn(async move {
+            let _slot = slot;
+            handle_mrp(stream).await;
+        });
     }
 }
 
@@ -1219,22 +1277,25 @@ async fn handle_mrp(mut stream: TcpStream) {
         let Some(size) = read_varint(&mut stream).await else {
             break;
         };
-        let mut body = vec![0u8; size];
-        if stream.read_exact(&mut body).await.is_err() {
-            break;
+        // Nothing reads the body, so it goes away in small parts. The size is from the peer:
+        // a buffer of that size could stop the process.
+        let mut body = (&mut stream).take(size);
+        match tokio::io::copy(&mut body, &mut tokio::io::sink()).await {
+            Ok(read) if read == size => {}
+            _ => break,
         }
         debug!("MRP message size={size}");
     }
     info!("MRP client disconnected: {peer}");
 }
 
-async fn read_varint(stream: &mut TcpStream) -> Option<usize> {
+async fn read_varint(stream: &mut TcpStream) -> Option<u64> {
     let mut shift = 0u32;
-    let mut result: usize = 0;
+    let mut result = 0u64;
     loop {
         let mut byte = [0u8; 1];
         stream.read_exact(&mut byte).await.ok()?;
-        result |= ((byte[0] & 0x7F) as usize) << shift;
+        result |= u64::from(byte[0] & 0x7F) << shift;
         if byte[0] & 0x80 == 0 {
             return Some(result);
         }
@@ -1247,18 +1308,16 @@ async fn read_varint(stream: &mut TcpStream) -> Option<usize> {
 }
 
 async fn airplay_loop(listener: TcpListener, mut shutdown: watch::Receiver<bool>) {
+    let slots = Arc::new(Semaphore::new(MAX_CLIENTS));
     loop {
-        let stream = tokio::select! {
-            accepted = listener.accept() => match accepted {
-                Ok((stream, _)) => stream,
-                Err(e) => {
-                    warn!("AirPlay accept failed: {e}");
-                    continue;
-                }
-            },
+        let (stream, slot) = tokio::select! {
+            accepted = accept(&listener, &slots, "AirPlay") => accepted,
             _ = shutdown.changed() => break,
         };
-        tokio::spawn(handle_airplay(stream));
+        tokio::spawn(async move {
+            let _slot = slot;
+            handle_airplay(stream).await;
+        });
     }
 }
 
@@ -1266,7 +1325,7 @@ async fn handle_airplay(mut stream: TcpStream) {
     let peer = peer_string(&stream);
     info!("AirPlay client connected: {peer}");
     let mut buf = [0u8; 4096];
-    let _ = stream.read(&mut buf).await;
+    let _ = tokio::time::timeout(IO_TIMEOUT, stream.read(&mut buf)).await;
     use tokio::io::AsyncWriteExt;
     let _ = stream
         .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nOK")
@@ -1314,5 +1373,141 @@ mod tests {
         let (mut reader, client) = pair().await;
         drop(client);
         assert_eq!(wait_for_data(&mut reader).await.unwrap(), 0);
+    }
+
+    async fn sockets() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        (listener.accept().await.unwrap().0, client)
+    }
+
+    #[tokio::test]
+    async fn an_mrp_length_from_the_peer_does_not_allocate() {
+        let (server, mut client) = sockets().await;
+        let task = tokio::spawn(handle_mrp(server));
+        // The largest 64-bit length, then the end of the connection.
+        client.write_all(&[0xff; 9]).await.unwrap();
+        client.write_all(&[0x01, 1, 2, 3]).await.unwrap();
+        drop(client);
+        task.await.expect("the handler must end without a panic");
+    }
+
+    #[tokio::test]
+    async fn an_mrp_body_is_skipped_up_to_the_next_message() {
+        let (server, mut client) = sockets().await;
+        let task = tokio::spawn(handle_mrp(server));
+        client.write_all(&[0x05, 1, 2, 3, 4, 5, 0x00, 0x01, 9]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!task.is_finished(), "a correct client stays connected");
+        drop(client);
+        task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn frames_are_read_with_a_length_limit() {
+        let frame = read_frame(&mut &[0x08, 0, 0, 2, 7, 8][..], 16).await.unwrap().unwrap();
+        assert_eq!((frame.kind, frame.payload, frame.header), (FrameType::EOpack, vec![7, 8], [8, 0, 0, 2]));
+        assert!(read_frame(&mut &[][..], 16).await.unwrap().is_none());
+        let too_large = read_frame(&mut &[0x08, 0, 0, 17][..], 16).await.err().unwrap();
+        assert!(too_large.contains("too large"), "{too_large}");
+        let cut = read_frame(&mut &[0x08, 0, 0, 4, 1][..], 16).await.err().unwrap();
+        assert!(cut.starts_with("incomplete_frame"), "{cut}");
+        let unknown = read_frame(&mut &[0xee, 0, 0, 0][..], 16).await.err().unwrap();
+        assert!(unknown.contains("unknown frame type"), "{unknown}");
+    }
+
+    #[tokio::test]
+    async fn clients_above_the_limit_are_closed() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let slots = Arc::new(Semaphore::new(1));
+        let _first = TcpStream::connect(address).await.unwrap();
+        let (_stream, slot) = accept(&listener, &slots, "test").await;
+
+        let mut second = TcpStream::connect(address).await.unwrap();
+        let waiting = tokio::time::timeout(Duration::from_millis(200), accept(&listener, &slots, "test")).await;
+        assert!(waiting.is_err());
+        assert_eq!(second.read(&mut [0u8; 1]).await.unwrap(), 0, "the second client is closed");
+
+        drop(slot);
+        let _third = TcpStream::connect(address).await.unwrap();
+        let _ = accept(&listener, &slots, "test").await;
+    }
+
+    /// Runs the real Companion handler for one client.
+    async fn companion() -> (TcpStream, tokio::task::JoinHandle<()>) {
+        struct Silent;
+        impl AtvDelegate for Silent {}
+        let (server, client) = sockets().await;
+        let identity = DeviceIdentity {
+            name: "Test".into(),
+            device_id: "02:00:00:00:00:01".into(),
+            mac_bytes: [2, 0, 0, 0, 0, 1],
+            server_identifier: "test-server".into(),
+            unique_id: "test-server".into(),
+            private_key: [5; 32],
+        };
+        let task = tokio::spawn(handle_companion(
+            server,
+            identity,
+            1234,
+            Arc::new(Silent),
+            InspectorHub::new(),
+            Arc::new(AtomicU8::new(0)),
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(Mutex::new(DeviceRegistry::new(Duration::from_secs(60)))),
+            Arc::new(Mutex::new(ActiveConnectionTracker::new())),
+            Arc::new(Mutex::new(crate::pairing::PairingStore::load(None).unwrap())),
+        ));
+        (client, task)
+    }
+
+    #[tokio::test]
+    async fn hostile_frames_before_pairing_end_only_their_connection() {
+        let mut nested = vec![0x03, 0, 0x40, 0];
+        nested.extend(std::iter::repeat_n(0xd1, 0x4000));
+        for bytes in [
+            vec![0x03, 0, 0, 9, 0x94, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+            vec![0x03, 0x01, 0x00, 0x01],
+            vec![0x08, 0, 0, 1, 0],
+            nested,
+        ] {
+            let (mut client, task) = companion().await;
+            client.write_all(&bytes).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("the connection must end")
+                .expect("the handler must not panic");
+        }
+    }
+
+    #[tokio::test]
+    async fn pair_setup_starts_over_the_socket() {
+        let (mut client, _task) = companion().await;
+        let body = crate::opack::pack(&crate::opack::Value::dict(vec![crate::opack::Value::kv(
+            "_pd",
+            crate::opack::Value::Bytes(crate::tlv::write(&[(crate::tlv::tags::SEQ_NO, &[0x01])])),
+        )]));
+        let mut frame = vec![0x03, 0, 0, body.len() as u8];
+        frame.extend(body);
+        client.write_all(&frame).await.unwrap();
+        let answer = read_frame(&mut client, MAX_FRAME_LENGTH).await.unwrap().unwrap();
+        assert_eq!(answer.kind, FrameType::PsNext);
+        let (value, _) = crate::opack::unpack(&answer.payload).unwrap();
+        let tlv = crate::tlv::read(value.get("_pd").and_then(|v| v.as_bytes()).unwrap());
+        assert_eq!(tlv[&crate::tlv::tags::SEQ_NO], vec![0x02]);
+        assert_eq!(tlv[&crate::tlv::tags::SALT].len(), 16);
+    }
+
+    #[test]
+    fn json_fields_of_the_debug_page_are_read() {
+        let json = r#"{"button": "select", "x": -1.5, "on": true, "off":false}"#;
+        assert_eq!(extract_button_from_json(json).as_deref(), Some("select"));
+        assert_eq!(extract_string_from_json(json, "button").as_deref(), Some("select"));
+        assert_eq!(extract_float_from_json(json, "x"), Some(-1.5));
+        assert_eq!(extract_bool_from_json(json, "on"), Some(true));
+        assert_eq!(extract_bool_from_json(json, "off"), Some(false));
+        assert_eq!(extract_string_from_json(json, "none"), None);
+        assert_eq!(extract_float_from_json("{\"x\":", "x"), None);
     }
 }

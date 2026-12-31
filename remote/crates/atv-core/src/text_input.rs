@@ -132,7 +132,13 @@ fn resolve<'a>(objects: &'a [Plist], value: &'a Plist) -> &'a Plist {
     }
 }
 
+const MAX_ARCHIVE: usize = 64 * 1024;
+
 pub fn parse_operations(data: &[u8]) -> Option<TextOperations> {
+    // iOS sends a small binary archive. The parser has no limits of its own.
+    if data.len() > MAX_ARCHIVE || !data.starts_with(b"bplist00") {
+        return None;
+    }
     let root = Plist::from_reader(Cursor::new(data)).ok()?;
     let root = root.as_dictionary()?;
     let objects = root.get("$objects")?.as_array()?;
@@ -224,5 +230,15 @@ mod tests {
             .unwrap();
         let context = resolve(objects, state.get("contextBeforeInput").unwrap());
         assert_eq!(context.as_string().unwrap(), "abc");
+    }
+
+    #[test]
+    fn large_and_text_archives_are_rejected() {
+        let good = archive(dict(vec![("textOperations", uid(0))]), vec![dict(vec![])]);
+        assert!(parse_operations(&good).is_some());
+        let mut large = good.clone();
+        large.resize(MAX_ARCHIVE + 1, 0);
+        assert!(parse_operations(&large).is_none());
+        assert!(parse_operations(b"<?xml version=\"1.0\"?><plist><dict/></plist>").is_none());
     }
 }

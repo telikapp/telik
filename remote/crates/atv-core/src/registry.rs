@@ -78,11 +78,7 @@ impl DeviceRegistry {
             Some(primary_id.to_string())
         } else if let Some(canonical) = self.aliases.get(primary_id) {
             Some(canonical.clone())
-        } else if let Some(canonical) = alias_id.and_then(|a| self.aliases.get(a)) {
-            Some(canonical.clone())
-        } else {
-            None
-        };
+        } else { alias_id.and_then(|a| self.aliases.get(a)).cloned() };
 
         if let Some(key) = target_key {
             let dev = self.devices.get_mut(&key).unwrap();
