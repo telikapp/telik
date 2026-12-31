@@ -410,6 +410,7 @@
     <string name="setting_iphone_calls_only_desc">Во время видео панель показывается только для звонка. Остальные уведомления попадают в список.</string>
     <string name="setting_battery">Заряд Apple-устройств рядом</string>
     <string name="setting_battery_desc">Показывать на главном экране и на заставке заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
+    <string name="battery_title">Заряд</string>
     <string name="battery_left">Л %1$d</string>
     <string name="battery_right">П %1$d</string>
     <string name="battery_case">кейс %1$d</string>
@@ -461,6 +462,7 @@
     <string name="tv_language_system">Как у телевизора</string>
     <string name="sleep_title">Таймер сна</string>
     <string name="sleep_hint">Нажимайте OK: %1$d, %2$d, %3$d минут, выключено</string>
+    <string name="sleep_unit">мин</string>
     <string name="sleep_left">%1$d мин</string>
     <string name="sleep_warning">Телевизор уснёт через %1$d с</string>
     <string name="sleep_warning_hint">OK: ещё %1$d минут · Назад: скрыть</string>

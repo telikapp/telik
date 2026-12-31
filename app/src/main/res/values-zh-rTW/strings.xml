@@ -378,6 +378,7 @@
     <string name="setting_iphone_calls_only_desc">播放影片時只為來電顯示橫幅，其他通知會放進列表。</string>
     <string name="setting_battery">附近 Apple 裝置的電量</string>
     <string name="setting_battery_desc">在主畫面與螢幕保護程式顯示 iPhone、電視附近 AirPods 與已連接電視的耳機的電量。iPhone 需要開啟上方的通知。</string>
+    <string name="battery_title">電量</string>
     <string name="battery_left">左 %1$d</string>
     <string name="battery_right">右 %1$d</string>
     <string name="battery_case">盒 %1$d</string>
@@ -426,6 +427,7 @@
     <string name="tv_language_system">與電視相同</string>
     <string name="sleep_title">睡眠定時器</string>
     <string name="sleep_hint">按 OK 切換：%1$d、%2$d、%3$d 分鐘、關閉</string>
+    <string name="sleep_unit">分鐘</string>
     <string name="sleep_left">%1$d 分鐘</string>
     <string name="sleep_warning">電視將在 %1$d 秒後進入睡眠</string>
     <string name="sleep_warning_hint">OK：延長 %1$d 分鐘 · 返回：關閉提示</string>

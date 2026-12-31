@@ -30,7 +30,7 @@
     <ID>CyclomaticComplexMethod:ContinueWatching.kt$AppPreviews$fun read(context: Context): List&lt;PreviewItem&gt;</ID>
     <ID>CyclomaticComplexMethod:ContinueWatching.kt$ContinueWatching$fun read(context: Context): List&lt;WatchNextItem&gt;</ID>
     <ID>CyclomaticComplexMethod:DecoderSelector.kt$DecoderSelector$fun lowLatencyOptions(format: MediaFormat, info: MediaCodecInfo, mime: String, tryNum: Int): Boolean</ID>
-    <ID>CyclomaticComplexMethod:HomeBackdrop.kt$@Composable internal fun Backdrop( infoState: State&lt;FocusInfo?&gt;, shelfState: State&lt;io.github.henry753951.airplayremote.launcher.PreviewItem?&gt;, np: NowPlaying?, fancy: Boolean, scroll: ScrollState, )</ID>
+    <ID>CyclomaticComplexMethod:HomeBackdrop.kt$@Composable internal fun Backdrop( infoState: State&lt;FocusInfo?&gt;, shelfState: State&lt;io.github.henry753951.airplayremote.launcher.PreviewItem?&gt;, np: NowPlaying?, fancy: Boolean, night: State&lt;Boolean&gt;, scroll: ScrollState, )</ID>
     <ID>CyclomaticComplexMethod:HomeControls.kt$@Composable internal fun FocusTile( fancy: Boolean, modifier: Modifier, selected: Boolean, onFocused: () -&gt; Unit, onClick: () -&gt; Unit, onLongClick: (() -&gt; Unit)?, grow: Float = 1.14f, // A shadow shows through translucent glass as a dark band, so glass tiles go without it. shadow: Boolean = true, glow: Color = Color.Black, // Spec 021: a control draws its own focus (the white platter), so the tile draws no highlight and no frame. plain: Boolean = false, clipShape: Shape = TileShape, content: @Composable () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:HomePodOutputService.kt$HomePodOutputService$private fun releaseSession()</ID>
     <ID>CyclomaticComplexMethod:HomePodScreen.kt$@Composable internal fun HomePodScreen(onLocalNetwork: () -&gt; Unit)</ID>
@@ -122,7 +122,6 @@
     <ID>MaxLineLength:HomeOverlays.kt$if (n.text.isNotBlank()) Text(n.text, color = color.copy(alpha = 0.85f), fontSize = TvType.Body, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:HomeOverlays.kt$if (n.title.isNotBlank()) Text(n.title, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:HomePodOutputService.kt$HomePodOutputService$val open = PendingIntent.getActivity(this, 42, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)</ID>
-    <ID>MaxLineLength:HomeTopBar.kt$Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)</ID>
     <ID>MaxLineLength:HomeTopBar.kt$val city = io.github.henry753951.airplayremote.weather.Weather.cityName(ctx) ?: io.github.henry753951.airplayremote.weather.Weather.zoneCity(java.util.TimeZone.getDefault().id).orEmpty()</ID>
     <ID>MaxLineLength:IphoneLink.kt$IphoneLink$Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified} quiet=${ask.silent}")</ID>
     <ID>MaxLineLength:McpProtocol.kt$fun JSONObject.intOrNull(key: String): Int?</ID>

@@ -1,5 +1,9 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import io.github.henry753951.airplayremote.launcher.WatchNextItem
@@ -75,11 +79,14 @@ internal fun TileRow(
     tops: MutableMap<Int, Int>,
     onFocus: (Int) -> Unit,
     scrollable: Boolean = true,
+    /** Runs on Up. False: the normal focus search goes on. */
+    onUp: () -> Boolean = { false },
     content: @Composable () -> Unit,
 ) {
     val mod = Modifier.fillMaxWidth()
         .onPlaced { tops[index] = it.positionInParent().y.toInt() }
         .onFocusChanged { if (it.hasFocus) onFocus(index) }
+        .onPreviewKeyEvent { it.type == KeyEventType.KeyDown && it.key == Key.DirectionUp && onUp() }
         .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
     Row(mod.padding(horizontal = SafeH).padding(top = 12.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
         content()

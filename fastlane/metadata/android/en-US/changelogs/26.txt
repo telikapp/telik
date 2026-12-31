@@ -5,3 +5,7 @@ The music position no longer jumps back when you continue the playback.
 Home: OK works after a long OK, and the Home button closes the open menus.
 Sound to a HomePod from a 48 kHz source plays at the correct speed.
 The log no longer has song names or video addresses.
+Home: a large clock with the date, live tiles next to the apps (weather, battery, sleep timer, now playing), a calm night tone.
+Home: the tile in focus no longer gets a white frame after a heavy app.
+Home starts with one row at the bottom. Down shows the other rows.
+Weather tile: in focus, the whole screen shows a moving landscape of the weather. The app pictures change smoothly.

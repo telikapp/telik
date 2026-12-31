@@ -1,10 +1,8 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
-import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import io.github.henry753951.airplayremote.sleep.SleepTimer
 import androidx.compose.foundation.layout.Arrangement
@@ -17,14 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -32,7 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.launcher.TelikStatus
-import kotlinx.coroutines.delay
 
 /** True while the large title at the top is on screen (the page is not scrolled). */
 internal val LocalTitleShown = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
@@ -95,46 +87,13 @@ private fun Forecast(report: io.github.henry753951.airplayremote.weather.Weather
     }
 }
 
-@Composable
-internal fun Clock(weather: State<io.github.henry753951.airplayremote.weather.WeatherReport?>, fancy: Boolean, onWeatherFocus: () -> Unit) {
-    val ctx = LocalContext.current
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L)
-        }
-    }
-    val text = remember(now) { android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 006 US9: the weather is focusable; its focus shows the forecast in the title area.
-        weather.value?.let { report ->
-            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}) { color ->
-                Row(Modifier.padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-        Text(text, color = Color.White, fontSize = TvType.Title3, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, softWrap = false,
-        )
-    }
-}
-
 /** 015: each OK is the next choice. It shows the minutes that remain, and its focus shows the choices in the title area. */
 @Composable
 internal fun SleepPill(end: Long?, fancy: Boolean, onFocused: (FocusInfo) -> Unit, onClick: () -> Unit) {
     val title = stringResource(R.string.sleep_title)
     val (a, b, c) = SleepTimer.CHOICES
     val info = FocusInfo(title, stringResource(R.string.sleep_hint, a, b, c))
-    val left by produceState(end?.let { SleepTimer.minutesLeft(it, android.os.SystemClock.elapsedRealtime()) }, end) {
-        while (true) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            value = end?.let { SleepTimer.minutesLeft(it, now) }
-            delay(SleepTimer.nextMinuteIn(end ?: break, now))
-        }
-    }
-    val minutes = left
+    val minutes = rememberSleepMinutes(end)
     // Spec 023: the minutes are a gray badge, so the control keeps its size.
     RoundControl(
         Icons.Default.Bedtime, if (minutes == null) title else stringResource(R.string.sleep_left, minutes), fancy,

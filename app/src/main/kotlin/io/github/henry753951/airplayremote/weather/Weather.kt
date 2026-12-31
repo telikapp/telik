@@ -25,10 +25,9 @@ data class WeatherNow(val temperatureC: Double, val code: Int, val isDay: Boolea
             else -> "☁"
         }
 
-    fun text(fahrenheit: Boolean): String {
-        val t = if (fahrenheit) temperatureC * 9 / 5 + 32 else temperatureC
-        return "$symbol ${t.roundToInt()}°"
-    }
+    fun degrees(fahrenheit: Boolean): String = "${(if (fahrenheit) temperatureC * 9 / 5 + 32 else temperatureC).roundToInt()}°"
+
+    fun text(fahrenheit: Boolean): String = "$symbol ${degrees(fahrenheit)}"
 }
 
 data class City(val name: String, val latitude: Double, val longitude: Double)

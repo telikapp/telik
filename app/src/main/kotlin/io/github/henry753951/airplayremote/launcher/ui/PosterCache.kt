@@ -114,14 +114,3 @@ fun rememberPoster(uri: String?): State<PosterCache.Poster?> {
         androidx.compose.runtime.derivedStateOf { state.value?.takeIf { it.first == uri }?.second }
     }
 }
-
-/** The large art of [uri], or null while it loads. It never gives the art of an earlier link. */
-@Composable
-fun rememberLargePoster(uri: String?): Bitmap? {
-    val ctx = LocalContext.current.applicationContext
-    // produceState keeps its value when the key changes, so the value carries its own link.
-    val state = produceState<Pair<String, Bitmap>?>(uri?.let { u -> PosterCache.peekLarge(u)?.let { u to it } }, uri) {
-        value = uri?.let { u -> (PosterCache.peekLarge(u) ?: withContext(Dispatchers.IO) { PosterCache.loadLarge(ctx, u) })?.let { u to it } }
-    }
-    return state.value?.takeIf { it.first == uri }?.second
-}

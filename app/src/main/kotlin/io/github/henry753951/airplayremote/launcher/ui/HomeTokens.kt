@@ -37,6 +37,7 @@ internal val BadgeBlue = Color(0xFF0A84FF)
 
 /** tvOS text styles (Medium weight) at 0.5 dp per pt. */
 internal object TvType {
+    val Clock = 76.sp
     val Title1 = 38.sp
     val Title3 = 24.sp
     val Headline = 19.sp
@@ -58,6 +59,10 @@ internal data class FocusInfo(
     val artUri: String? = null,
     /** 006 T059: the weather next to the clock has the focus; the title area shows the forecast. */
     val forecast: Boolean = false,
+    /** Spec 034: the widget in focus. The title area shows its details also over a card. */
+    val widget: Widget? = null,
+    /** Spec 034 US8: the landscape behind the forecast. */
+    val scene: WeatherScene? = null,
 )
 
 @OptIn(ExperimentalFoundationApi::class)

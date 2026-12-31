@@ -141,6 +141,9 @@ object BatteryRules {
         }
     }
 
+    /** Spec 034 FR-006: the level of the ring, the lowest of the levels on the entry. */
+    fun lowest(pill: Pill): Level? = compact(pill).minByOrNull { it.percent }
+
     /** Spec 030: one part of the screensaver line. A low part shows in red. */
     data class Segment(val text: String, val low: Boolean)
 

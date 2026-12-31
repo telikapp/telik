@@ -109,7 +109,7 @@ private val ControlInk = Color(0xFF1C1C1E)
 
 /**
  * Focus effect: scale, a small tilt and a light sweep. All of it runs in graphicsLayer and
- * drawWithContent, so a focus change recomposes nothing (FR-018). Plain frame when not [fancy].
+ * drawWithContent, so a focus change recomposes nothing (FR-018). Only the scale when not [fancy].
  */
 @Composable
 internal fun FocusTile(
@@ -135,14 +135,14 @@ internal fun FocusTile(
         if (focused && fancy) { sweep.snapTo(0f); sweep.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     }
     val press = remember { OkPress() }
-    val t by animateFloatAsState(if (focused) 1f else 0f, tween(if (fancy) 160 else 60), label = "focus")
+    val t by animateFloatAsState(if (focused) 1f else 0f, tween(if (fancy) 160 else 100), label = "focus")
     Box(
         modifier
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
+                val s = 1f + (grow - 1f) * t
+                scaleX = s; scaleY = s
                 if (fancy) {
-                    val s = 1f + (grow - 1f) * t
-                    scaleX = s; scaleY = s
                     rotationX = -3f * t
                     cameraDistance = 16f * density
                     shadowElevation = if (shadow) 24f * t else 0f
@@ -193,9 +193,6 @@ internal fun FocusTile(
                         )
                     }
                     if (selected) focusFrame(SelectedFrame)
-                } else if (t > 0f) {
-                    // Plain look (effects off or slow frames): the white frame.
-                    focusFrame(Color.White.copy(alpha = t))
                 } else if (selected) {
                     focusFrame(SelectedFrame)
                 }

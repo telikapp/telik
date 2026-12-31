@@ -410,6 +410,7 @@
     <string name="setting_iphone_calls_only_desc">During video, show a panel only for a call. Other notifications go to the list.</string>
     <string name="setting_battery">Battery of nearby Apple devices</string>
     <string name="setting_battery_desc">Show the charge of the iPhone and of AirPods near the TV, and of headphones connected to the TV, on the Home screen and on the screensaver. The iPhone needs the notifications above.</string>
+    <string name="battery_title">Battery</string>
     <string name="battery_left">L %1$d</string>
     <string name="battery_right">R %1$d</string>
     <string name="battery_case">case %1$d</string>
@@ -459,6 +460,7 @@
     <string name="tv_language_system">As the TV</string>
     <string name="sleep_title">Sleep timer</string>
     <string name="sleep_hint">Press OK: %1$d, %2$d, %3$d minutes, off</string>
+    <string name="sleep_unit">min</string>
     <string name="sleep_left">%1$d min</string>
     <string name="sleep_warning">The TV goes to sleep in %1$d s</string>
     <string name="sleep_warning_hint">OK: %1$d more minutes · Back: close</string>
