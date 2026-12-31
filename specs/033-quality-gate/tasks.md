@@ -24,7 +24,7 @@
 - [x] T022 clippy without warnings.
 - [x] T023 Limits of the coverage: Kotlin 18%, Rust 62%. A limit of 40% failed the task.
 - [x] T024 The checks are in `.github/workflows/build.yml`.
-- [ ] T025 The workflow is green on GitHub.
+- [ ] T025 The workflow is green on GitHub. The first run found a memory leak in the hash code of `pair_ap`. A patch fixes it.
 
 ## US3: large files
 
