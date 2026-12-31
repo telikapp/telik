@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
@@ -23,6 +24,9 @@ import io.github.henry753951.airplayremote.R
  */
 object AgentApprove {
     private const val TAG = "AgentApprove"
+
+    /** The dialog takes the focus at any time. An OK that was for the app below must not allow the access. */
+    private const val GUARD_MS = 1_500L
     private val main = Handler(Looper.getMainLooper())
 
     fun show(context: Context, p: OAuthServer.Pending) {
@@ -38,6 +42,7 @@ object AgentApprove {
         val wm = context.getSystemService(WindowManager::class.java)
         val px = { dp: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, context.resources.displayMetrics).toInt() }
         var answered = false
+        val shownAt = SystemClock.uptimeMillis()
         lateinit var root: LinearLayout
         fun close() = runCatching { wm.removeView(root) }
         fun answer(allow: Boolean) {
@@ -57,7 +62,7 @@ object AgentApprove {
             text = s
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             isFocusable = true
-            setOnClickListener { answer(allow) }
+            setOnClickListener { if (!allow || SystemClock.uptimeMillis() - shownAt >= GUARD_MS) answer(allow) }
         }
         root = object : LinearLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {

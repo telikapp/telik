@@ -136,7 +136,8 @@ class TvTools(private val context: Context, private val events: TvEvents) {
         s.serviceInfo = info
     }
 
-    private fun snapshot(): Snapshot {
+    /** The node ids of the agent stay valid until the next screen or find, so other reads do not [remember]. */
+    private fun snapshot(remember: Boolean = true): Snapshot {
         val s = service()
         setViewIds(s, true)
         val windows = runCatching { s.windows }.getOrDefault(emptyList())
@@ -169,7 +170,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
             }
         }
         val pkg = s.rootInActiveWindow?.packageName?.toString() ?: events.pkg
-        return Snapshot(nodes, infos, pkg).also { last = it }
+        return Snapshot(nodes, infos, pkg).also { if (remember) last = it }
     }
 
     private fun header(pkg: String?): String {
@@ -345,7 +346,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
             "text" -> {
                 val text = a.str("text")
                 service()
-                events.waitCheck(timeout) { runCatching { snapshot().nodes.any { UiTree.matches(it, text) } }.getOrDefault(false) }
+                events.waitCheck(timeout) { runCatching { snapshot(remember = false).nodes.any { UiTree.matches(it, text) } }.getOrDefault(false) }
             }
             else -> throw ToolError("unknown wait: $mode")
         }

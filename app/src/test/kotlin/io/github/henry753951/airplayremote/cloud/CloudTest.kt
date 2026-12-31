@@ -60,4 +60,25 @@ class CloudTest {
         repeat(5) { assertFalse(c.use(wrong)) }
         assertFalse(c.use(code))
     }
+
+    @Test fun aStreamThatClosesDuringAReadIsANormalEnd() {
+        val stream = object : java.io.InputStream() {
+            private val first = "one\n".toByteArray()
+            private var i = 0
+            override fun read(): Int = if (i < first.size) first[i++].toInt() else throw java.io.InterruptedIOException("read interrupted by close()")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                b[off] = read().toByte()
+                return 1
+            }
+        }
+        val lines = mutableListOf<String>()
+        CloudLog.forEachLine(stream) { lines += it; true }
+        assertEquals(listOf("one"), lines)
+    }
+
+    @Test fun theReaderStopsWhenTheProcessIsOld() {
+        val lines = mutableListOf<String>()
+        CloudLog.forEachLine("a\nb\nc\n".byteInputStream()) { lines += it; it != "b" }
+        assertEquals(listOf("a", "b"), lines)
+    }
 }

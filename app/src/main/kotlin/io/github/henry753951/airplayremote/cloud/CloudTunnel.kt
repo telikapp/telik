@@ -27,6 +27,17 @@ object CloudLog {
     fun hostname(line: String): String? = if (line.contains("Updated to new configuration")) HOSTNAME.find(line)?.groupValues?.get(1) else null
     fun error(line: String): String? = if (line.contains(" ERR ")) line.substringAfter(" ERR ").trim().take(200) else null
 
+    /**
+     * Gives each line to [take] until the end or until it returns false. A stop closes the stream during a read,
+     * and Android then throws. That is a normal end: nothing may stop the app here.
+     */
+    fun forEachLine(input: java.io.InputStream, take: (String) -> Boolean) {
+        try {
+            input.bufferedReader().useLines { lines -> lines.all(take) }
+        } catch (_: java.io.IOException) {
+        }
+    }
+
     /** `--edge ip:port` arguments: cloudflared cannot resolve DNS in the app sandbox (spec 012 research). */
     fun edgeArgs(addresses: List<String>): List<String> = addresses.distinct().take(8).flatMap { listOf("--edge", "$it:$EDGE_PORT") }
 
@@ -122,8 +133,9 @@ object CloudTunnel {
         val p = try {
             pb.start()
         } catch (e: java.io.IOException) {
-            _state.value = CloudState(CloudState.Status.RETRYING, error = "cannot start cloudflared: ${e.javaClass.simpleName}")
             runningToken = null
+            _state.value = CloudState(CloudState.Status.RETRYING, error = "cannot start cloudflared: ${e.javaClass.simpleName}")
+            retryLocked(context, token)
             return
         }
         process = p
@@ -133,9 +145,9 @@ object CloudTunnel {
     }
 
     private fun read(context: Context, p: Process) {
-        p.inputStream.bufferedReader().useLines { seq ->
-            for (line in seq) synchronized(this) {
-                if (process !== p) return
+        CloudLog.forEachLine(p.inputStream) { line ->
+            synchronized(this) {
+                if (process !== p) return@forEachLine false
                 lines.addLast(line.take(300))
                 while (lines.size > MAX_LINES) lines.removeFirst()
                 val s = _state.value
@@ -145,6 +157,7 @@ object CloudTunnel {
                     error = CloudLog.error(line) ?: s.error,
                     lines = lines.toList(),
                 )
+                true
             }
         }
         val code = runCatching { p.waitFor() }.getOrDefault(-1)
@@ -157,12 +170,16 @@ object CloudTunnel {
             // cloudflared prints no token. Its last lines say why it stopped.
             if (code != 0) lines.toList().takeLast(6).forEach { Log.w(TAG, it) }
             if (!wanted || token == null) return
-            val delay = CloudLog.backoffMs(attempt++)
             _state.value = _state.value.copy(status = CloudState.Status.RETRYING)
-            restart = Thread({
-                try { Thread.sleep(delay) } catch (_: InterruptedException) { return@Thread }
-                synchronized(this) { if (wanted && process == null && runningToken == null) startLocked(context, token) }
-            }, "CloudTunnelRestart").also { it.start() }
+            retryLocked(context, token)
         }
+    }
+
+    private fun retryLocked(context: Context, token: String) {
+        val delay = CloudLog.backoffMs(attempt++)
+        restart = Thread({
+            try { Thread.sleep(delay) } catch (_: InterruptedException) { return@Thread }
+            synchronized(this) { if (wanted && process == null && runningToken == null) startLocked(context, token) }
+        }, "CloudTunnelRestart").also { it.start() }
     }
 }

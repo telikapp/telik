@@ -12,12 +12,10 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import dev.tvhomekit.MessageBanner
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.ServerSocket
+import io.github.henry753951.airplayremote.mcp.McpHttp
+import io.github.henry753951.airplayremote.platform.DeadlineInput
+import io.github.henry753951.airplayremote.platform.SocketServer
 import java.net.Socket
-import java.net.SocketException
-import java.util.concurrent.Executors
 
 /**
  * Local HTTP endpoint for Siri Shortcuts (spec 006 US7). Off by default (FR-010). One thread takes
@@ -25,65 +23,15 @@ import java.util.concurrent.Executors
  */
 class ShortcutServer(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "ShortcutServer") }
-    @Volatile private var socket: ServerSocket? = null
+    private val server = SocketServer(TAG, workers = 2) { client ->
+        serve(client, { ShortcutToken.get(context) }) { action -> main.post { run(action) } }
+    }
 
-    @Synchronized
     fun start() {
-        if (socket != null) return
-        val server = runCatching { ServerSocket(ShortcutApi.PORT) }.getOrElse {
-            Log.w(TAG, "port ${ShortcutApi.PORT} busy: ${it.javaClass.simpleName}")
-            return
-        }
-        socket = server
-        Thread({
-            while (!server.isClosed) {
-                val client = try { server.accept() } catch (_: SocketException) { break }
-                worker.execute { client.use(::handle) }
-            }
-        }, "ShortcutAccept").start()
-        Log.i(TAG, "listening on ${ShortcutApi.PORT}")
+        if (server.start(ShortcutApi.PORT)) Log.i(TAG, "listening on ${ShortcutApi.PORT}")
     }
 
-    @Synchronized
-    fun stop() {
-        runCatching { socket?.close() }
-        socket = null
-    }
-
-    private fun handle(client: Socket) {
-        client.soTimeout = 5_000
-        val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8), 8192)
-        val line = reader.readLine() ?: return
-        val parts = line.split(' ')
-        if (parts.size < 2) return reply(client, 400, "bad request")
-        var auth: String? = null
-        for (i in 0 until 50) {
-            val header = reader.readLine() ?: break
-            if (header.isEmpty()) break
-            if (header.startsWith("Authorization:", ignoreCase = true)) auth = header.substringAfter(':').trim()
-        }
-        val result = ShortcutApi.parse(parts[0], parts[1], auth, ShortcutToken.get(context))
-        val path = parts[1].substringBefore('?')
-        when (result) {
-            is ShortcutApi.Result.Error -> {
-                Log.i(TAG, "$path -> ${result.status}")
-                reply(client, result.status, result.reason)
-            }
-            is ShortcutApi.Result.Ok -> {
-                Log.i(TAG, "$path -> 200")
-                main.post { run(result.action) }
-                reply(client, 200, "ok")
-            }
-        }
-    }
-
-    private fun reply(client: Socket, status: Int, text: String) {
-        val reason = when (status) { 200 -> "OK"; 401 -> "Unauthorized"; 404 -> "Not Found"; 405 -> "Method Not Allowed"; else -> "Bad Request" }
-        val body = "{\"status\":$status,\"result\":\"$text\"}"
-        val head = "HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n"
-        runCatching { client.getOutputStream().apply { write((head + body).toByteArray()); flush() } }
-    }
+    fun stop() = server.stop()
 
     private fun run(action: ShortcutAction) {
         when (action) {
@@ -129,8 +77,38 @@ class ShortcutServer(private val context: Context) {
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
     }
 
-    private companion object {
-        const val TAG = "ShortcutServer"
+    internal companion object {
+        private const val TAG = "ShortcutServer"
+        private const val READ_MS = 5_000L
+
+        /** Answers one client and gives the action of a correct request to [run]. */
+        fun serve(client: Socket, token: () -> String, run: (ShortcutAction) -> Unit) {
+            if (!McpHttp.isLocal(client.inetAddress)) return
+            val request = try {
+                McpHttp.read(DeadlineInput.buffered(client, READ_MS))
+            } catch (e: McpHttp.BadRequest) {
+                return reply(client, e.status, "bad request")
+            }
+            val target = if (request.query.isEmpty()) request.path else "${request.path}?${request.query}"
+            when (val result = ShortcutApi.parse(request.method, target, request.header("authorization"), token())) {
+                is ShortcutApi.Result.Error -> {
+                    Log.i(TAG, "${request.path} -> ${result.status}")
+                    reply(client, result.status, result.reason)
+                }
+                is ShortcutApi.Result.Ok -> {
+                    Log.i(TAG, "${request.path} -> 200")
+                    run(result.action)
+                    reply(client, 200, "ok")
+                }
+            }
+        }
+
+        private fun reply(client: Socket, status: Int, text: String) {
+            client.getOutputStream().apply {
+                write(McpHttp.response(status, "{\"status\":$status,\"result\":\"$text\"}"))
+                flush()
+            }
+        }
     }
 }
 

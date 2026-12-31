@@ -75,6 +75,28 @@ object McpHttp {
         return false
     }
 
+    /** A name that only the home network can give: an address, a name with no dot, or a private domain. */
+    fun isHomeHost(host: String): Boolean {
+        val name = host.substringBefore(':').lowercase().trimEnd('.')
+        return IPV4.matches(name) || (name.isNotEmpty() && '.' !in name) || HOME_DOMAINS.any { name.endsWith(it) }
+    }
+
+    /**
+     * Where a request comes from (spec 012 D3). cloudflared connects from the loopback address with the public name
+     * of the tunnel. A public name without the tunnel is a web page that points its name to the TV (DNS rebinding).
+     */
+    enum class Origin { HOME, TUNNEL, FOREIGN }
+
+    fun origin(host: String?, loopback: Boolean, tunnelHeader: Boolean): Origin = when {
+        loopback && tunnelHeader -> Origin.TUNNEL
+        host == null || isHomeHost(host) -> Origin.HOME
+        loopback -> Origin.TUNNEL
+        else -> Origin.FOREIGN
+    }
+
+    private val IPV4 = Regex("[0-9]{1,3}([.][0-9]{1,3}){3}")
+    private val HOME_DOMAINS = listOf(".local", ".lan", ".home", ".internal", ".home.arpa")
+
     /** `a=1&b=x%20y` to a map. The last value of a key wins. */
     fun form(text: String): Map<String, String> = text.split('&').filter { it.isNotEmpty() }.associate { part ->
         fun dec(s: String) = runCatching { java.net.URLDecoder.decode(s, "UTF-8") }.getOrDefault("")

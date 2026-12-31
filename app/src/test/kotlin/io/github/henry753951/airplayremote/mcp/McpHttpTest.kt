@@ -45,4 +45,19 @@ class McpHttpTest {
         assertTrue(text.endsWith("\r\n\r\n{}"))
         assertTrue(String(McpHttp.response(401)).contains("WWW-Authenticate: Bearer"))
     }
+
+    @Test fun aPublicNameWithoutTheTunnelIsForeign() {
+        fun origin(host: String?, loopback: Boolean = false, header: Boolean = false) = McpHttp.origin(host, loopback, header)
+        assertEquals(McpHttp.Origin.HOME, origin("192.168.1.5:8766"))
+        assertEquals(McpHttp.Origin.HOME, origin("telik.local:8766"))
+        assertEquals(McpHttp.Origin.HOME, origin("telik"))
+        assertEquals(McpHttp.Origin.HOME, origin("tv.home.arpa."))
+        assertEquals(McpHttp.Origin.HOME, origin(null))
+        assertEquals(McpHttp.Origin.HOME, origin("127.0.0.1:8766", loopback = true))
+        assertEquals(McpHttp.Origin.FOREIGN, origin("evil.example:8766"))
+        assertEquals(McpHttp.Origin.FOREIGN, origin("evil.example", header = true))
+        assertEquals(McpHttp.Origin.FOREIGN, origin("192.168.1.5.evil.example"))
+        assertEquals(McpHttp.Origin.TUNNEL, origin("tv.example.com", loopback = true, header = true))
+        assertEquals(McpHttp.Origin.TUNNEL, origin("tv.example.com", loopback = true))
+    }
 }
