@@ -93,9 +93,9 @@ Owner, 2026-12-31: "при входе была только одна полос�
 
 ### User Story 8 - Weather on the whole screen (Priority: P2)
 
-The owner moves the focus to the weather tile and the whole screen shows the weather as a moving landscape.
+The owner moves the focus to the weather tile and the whole screen shows the weather as a moving sky.
 
-1. **Given** rain, **When** the weather tile gets the focus, **Then** rain falls over the hills behind the forecast.
+1. **Given** rain, **When** the weather tile gets the focus, **Then** rain falls from the clouds behind the forecast.
 2. **Given** the art of an app shows, **When** the focus goes to another app, **Then** the art changes smoothly.
 
 ## Requirements
@@ -120,10 +120,11 @@ The owner moves the focus to the weather tile and the whole screen shows the wea
 - **FR-013**: The move mode keeps the small title area, so more rows show.
 - **FR-014**: The art of the first app shows when the Home screen starts, also when the list of programs loads later than
   the focus. It stays while a widget or the top bar has the focus. The Now Playing tile shows the art of the media.
-- **FR-015**: The weather tile in focus shows a landscape on the whole screen for clear sky, some clouds, clouds, fog, rain,
-  snow and a storm, by day and by night. Code draws it, so the app has no picture files.
-- **FR-016**: Rain, snow, stars and thin clouds move only while the landscape shows and the effects are on. A flash of the
-  storm comes one time in 7 seconds.
+- **FR-015**: The weather tile in focus shows the sky on the whole screen for clear sky, some clouds, clouds, fog, rain,
+  snow and a storm, by day and by night. The look follows Apple Weather: a deep sky, soft clouds at two depths, and rain
+  and snow at three depths. Code draws it. The app has no picture files and no Apple artwork.
+- **FR-016**: The sky moves only while it shows and the effects are on. The light of the storm comes one time in 7 seconds.
+- **FR-018**: Rain breaks on the upper edge of the weather tile.
 - **FR-017**: A picture changes to the next one with a cross-fade. The last picture stays until the next one is ready. A
   picture on the screen is not replaced by another size of itself, and an app does not show the same link two times.
 

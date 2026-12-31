@@ -1,0 +1,1 @@
+Weather tile: in focus, the whole screen shows a living sky with clouds, rain, snow, stars and the sun.

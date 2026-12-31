@@ -103,7 +103,7 @@ internal fun Backdrop(
             },
         )
         androidx.compose.animation.Crossfade(info?.scene, animationSpec = tween(if (fancy) 450 else 0), label = "weather") { scene ->
-            if (scene != null) WeatherBackdrop(scene, fancy)
+            if (scene != null) WeatherBackdrop(scene, info?.spot, fancy)
         }
     }
 }

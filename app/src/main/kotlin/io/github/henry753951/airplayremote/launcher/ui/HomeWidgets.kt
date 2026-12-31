@@ -20,6 +20,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -64,12 +67,14 @@ internal fun WidgetTiles(
 private fun WeatherTile(report: WeatherReport, fancy: Boolean, onFocused: (FocusInfo) -> Unit) {
     val fahrenheit = Weather.fahrenheit()
     val city = Weather.cityName(LocalContext.current) ?: Weather.zoneCity(java.util.TimeZone.getDefault().id).orEmpty()
-    val info = FocusInfo("", "", forecast = true, widget = Widget.WEATHER, scene = WeatherScene.of(report.now.code, report.now.isDay))
+    val spot = remember { WeatherSpot() }
+    val info = FocusInfo("", "", forecast = true, widget = Widget.WEATHER, scene = WeatherScene.of(report.now.code, report.now.isDay), spot = spot)
     var focused by remember { mutableStateOf(false) }
     ReportChange(info, { focused }, onFocused)
     val sky = skyColors(WidgetRules.sky(report.now.code, report.now.isDay))
     FocusTile(
-        fancy, Modifier.onFocusChanged { focused = it.hasFocus }.size(TileW, TileH), false, { onFocused(info) }, {}, null,
+        fancy, Modifier.onFocusChanged { focused = it.hasFocus }.onGloballyPositioned { spot.place(it) }.size(TileW, TileH),
+        false, { onFocused(info) }, {}, null,
         grow = FocusGrow, glow = sky.first(),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(sky)).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -179,3 +184,15 @@ internal val WidgetFace = Brush.verticalGradient(listOf(Color(0xFF2C2C2E), Color
 private const val MAX_RINGS = 3
 private val WidgetNumber = 36.sp
 private val Low = Color(0xFFFF453A)
+
+/** The tile grows in focus, so its edge is a little outside its place. */
+private fun WeatherSpot.place(tile: androidx.compose.ui.layout.LayoutCoordinates) {
+    val scale = WeatherSky.HEIGHT / tile.findRootCoordinates().size.height
+    val at = tile.positionInRoot()
+    val more = (FocusGrow - 1f) / 2
+    left = (at.x - tile.size.width * more) * scale + CORNER
+    right = (at.x + tile.size.width * (1 + more)) * scale - CORNER
+    top = (at.y - tile.size.height * more) * scale
+}
+
+private const val CORNER = 14f
