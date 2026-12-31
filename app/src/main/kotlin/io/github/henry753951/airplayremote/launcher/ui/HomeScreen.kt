@@ -185,10 +185,21 @@ internal fun HomeScreen(
             delay(10 * 60_000L)
         }
     }
-    val widgets = if (editing != null) 0 else listOf(weather.value != null, state.batteries.isNotEmpty()).count { it }
-    val widgetsBeside = WidgetRules.besideFavorites(state.favorites.size, widgets)
+    val playing by rememberLingering(state.nowPlaying)
+    // Only the weather and the battery choose the place, so music or a timer never moves the rows below.
+    val constant = listOf(weather.value != null, state.batteries.isNotEmpty()).count { it }
+    val widgets = if (editing != null) 0 else constant + listOf(playing != null, state.sleepEnd != null).count { it }
+    val widgetsBeside = WidgetRules.besideFavorites(state.favorites.size, constant)
     val topRows = if (widgets == 0 || widgetsBeside) 1 else 0
-    val widgetFocused by remember { derivedStateOf { info.value?.widget == true } }
+    val widgetFocused by remember { derivedStateOf { info.value?.widget } }
+    val widgetGone = when (widgetFocused) {
+        Widget.PLAYING -> playing == null
+        Widget.SLEEP -> state.sleepEnd == null
+        Widget.WEATHER -> weather.value == null
+        Widget.BATTERY -> state.batteries.isEmpty()
+        null -> false
+    }
+    LaunchedEffect(widgetGone) { if (widgetGone) firstTile.requestFocusUntilLanded() }
 
     // Rows scroll as a whole (HIG: never half a row). The top rows keep the page at the top; a
     // lower row moves up to a fixed place under the safe area.
@@ -259,7 +270,12 @@ internal fun HomeScreen(
 
                     // Title area (the Top Shelf place): a problem, the media that plays, or the item in focus.
                     // Spec 023 FR-005: one height, and a cross-fade when the kind of content changes.
-                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint, topFocused || widgetFocused)
+                    // Spec 034 US4: the card with the controls shows while the Now Playing tile or the card has the focus.
+                    val card = playing.takeIf { widgetFocused == Widget.PLAYING && !topFocused }
+                    val shelfContent = ShelfContent(
+                        attention.takeIf { card == null }, card, state.nowPlayingHint, state.listingsHint,
+                        topBar = topFocused || (widgetFocused != null && card == null),
+                    )
                     Row(
                         Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
                         horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Bottom,
@@ -340,11 +356,13 @@ internal fun HomeScreen(
                                         }
                                 }
                             }
-                            if (widgetsBeside) WidgetTiles(weather.value, state.batteries, fancy, focusOn)
+                            if (widgetsBeside) WidgetTiles(state, playing, weather.value, fancy, focusOn, onPlayPause, onSleep)
                         }
                     }
                     if (widgets > 0 && !widgetsBeside) {
-                        TileRow(0, rowTops, onRowFocus, onUp = firstRowUp()) { WidgetTiles(weather.value, state.batteries, fancy, focusOn) }
+                        TileRow(0, rowTops, onRowFocus, onUp = firstRowUp()) {
+                            WidgetTiles(state, playing, weather.value, fancy, focusOn, onPlayPause, onSleep)
+                        }
                     }
 
                     // Row 1: Continue watching (US5), Watch Next of other apps.

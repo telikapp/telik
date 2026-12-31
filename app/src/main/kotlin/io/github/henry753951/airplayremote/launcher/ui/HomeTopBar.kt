@@ -3,7 +3,6 @@ package io.github.henry753951.airplayremote.launcher.ui
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import io.github.henry753951.airplayremote.sleep.SleepTimer
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -27,7 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.launcher.TelikStatus
-import kotlinx.coroutines.delay
 
 /** True while the large title at the top is on screen (the page is not scrolled). */
 internal val LocalTitleShown = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
@@ -96,14 +93,7 @@ internal fun SleepPill(end: Long?, fancy: Boolean, onFocused: (FocusInfo) -> Uni
     val title = stringResource(R.string.sleep_title)
     val (a, b, c) = SleepTimer.CHOICES
     val info = FocusInfo(title, stringResource(R.string.sleep_hint, a, b, c))
-    val left by produceState(end?.let { SleepTimer.minutesLeft(it, android.os.SystemClock.elapsedRealtime()) }, end) {
-        while (true) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            value = end?.let { SleepTimer.minutesLeft(it, now) }
-            delay(SleepTimer.nextMinuteIn(end ?: break, now))
-        }
-    }
-    val minutes = left
+    val minutes = rememberSleepMinutes(end)
     // Spec 023: the minutes are a gray badge, so the control keeps its size.
     RoundControl(
         Icons.Default.Bedtime, if (minutes == null) title else stringResource(R.string.sleep_left, minutes), fancy,

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,14 +40,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.henry753951.airplayremote.R
 import io.github.henry753951.airplayremote.battery.BatteryRules
+import io.github.henry753951.airplayremote.launcher.NowPlaying
 import io.github.henry753951.airplayremote.weather.Weather
 import io.github.henry753951.airplayremote.weather.WeatherReport
 
-/** Spec 034 US4: the widgets that have something to show, each as large as an app tile. */
+/**
+ * Spec 034 US2, US4: the widgets that have something to show, each as large as an app tile. The live ones come first, so
+ * a widget that comes or goes moves only the tiles at the end of the row.
+ */
 @Composable
-internal fun WidgetTiles(weather: WeatherReport?, batteries: List<BatteryRules.Pill>, fancy: Boolean, onFocused: (FocusInfo) -> Unit) {
+internal fun WidgetTiles(
+    state: HomeState, playing: NowPlaying?, weather: WeatherReport?, fancy: Boolean,
+    onFocused: (FocusInfo) -> Unit, onPlayPause: () -> Unit, onSleep: () -> Unit,
+) {
+    if (playing != null) PlayingTile(playing, fancy, onFocused, onPlayPause)
+    if (state.sleepEnd != null) SleepTile(state.sleepEnd, fancy, onFocused, onSleep)
     if (weather != null) WeatherTile(weather, fancy, onFocused)
-    if (batteries.isNotEmpty()) BatteryTile(batteries, fancy, onFocused)
+    if (state.batteries.isNotEmpty()) BatteryTile(state.batteries, fancy, onFocused)
 }
 
 /** The weather now. In focus, the title area shows the forecast. */
@@ -56,7 +66,7 @@ private fun WeatherTile(report: WeatherReport, fancy: Boolean, onFocused: (Focus
     val city = Weather.cityName(LocalContext.current) ?: Weather.zoneCity(java.util.TimeZone.getDefault().id).orEmpty()
     val sky = skyColors(WidgetRules.sky(report.now.code, report.now.isDay))
     FocusTile(
-        fancy, Modifier.size(TileW, TileH), false, { onFocused(FocusInfo("", "", forecast = true, widget = true)) }, {}, null,
+        fancy, Modifier.size(TileW, TileH), false, { onFocused(FocusInfo("", "", forecast = true, widget = Widget.WEATHER)) }, {}, null,
         grow = FocusGrow, glow = sky.first(),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(sky)).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -91,13 +101,13 @@ private fun skyColors(sky: WidgetRules.Sky): List<Color> = when (sky) {
 private fun BatteryTile(pills: List<BatteryRules.Pill>, fancy: Boolean, onFocused: (FocusInfo) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val levels = pills.map { pill -> pill.name + " " + BatteryRules.compact(pill).map { levelText(it) }.joinToString(" ") }
-    val info = FocusInfo(stringResource(R.string.battery_title), levels.joinToString(" · "), widget = true)
+    val info = FocusInfo(stringResource(R.string.battery_title), levels.joinToString(" · "), widget = Widget.BATTERY)
     ReportChange(info, { focused }, onFocused)
     FocusTile(
         fancy, Modifier.onFocusChanged { focused = it.hasFocus }.size(TileW, TileH), false, { onFocused(info) }, {}, null, grow = FocusGrow,
     ) {
         Row(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2C2C2E), Color(0xFF1C1C1E)))).padding(horizontal = 12.dp),
+            Modifier.fillMaxSize().background(WidgetFace).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
@@ -134,15 +144,19 @@ private fun Ring(pill: BatteryRules.Pill, size: Dp) {
         pill.device == BatteryRules.Device.BUDS -> Icons.Default.Earbuds
         else -> Icons.Default.Headphones
     }
+    WidgetRing((level?.percent ?: 0) / 100f, if (level?.low == true) Low else ActiveDot, icon, label, size)
+}
+
+/** A ring that [part] of the circle fills, with an icon inside. */
+@Composable
+internal fun WidgetRing(part: Float, color: Color, icon: ImageVector, label: String, size: Dp) {
     Box(
         Modifier.size(size).drawBehind {
             val line = Stroke(this.size.width * 0.1f, cap = StrokeCap.Round)
             val start = Offset(line.width / 2, line.width / 2)
             val arc = Size(this.size.width - line.width, this.size.height - line.width)
             drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, start, arc, style = line)
-            if (level != null && level.percent > 0) {
-                drawArc(if (level.low) Low else ActiveDot, -90f, 3.6f * level.percent, false, start, arc, style = line)
-            }
+            if (part > 0f) drawArc(color, -90f, 360f * part, false, start, arc, style = line)
         },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(size * 0.48f), tint = Color.White) }
@@ -155,6 +169,9 @@ private fun levelText(level: BatteryRules.Level): String = when (level.part) {
     BatteryRules.Part.CASE -> stringResource(R.string.battery_case, level.percent)
     BatteryRules.Part.LEVEL -> stringResource(R.string.battery_percent, level.percent)
 }
+
+/** The dark face of a widget without a picture. */
+internal val WidgetFace = Brush.verticalGradient(listOf(Color(0xFF2C2C2E), Color(0xFF1C1C1E)))
 
 private const val MAX_RINGS = 3
 private val WidgetNumber = 36.sp

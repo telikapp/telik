@@ -1,6 +1,7 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
 import io.github.henry753951.airplayremote.launcher.ui.WidgetRules.Sky
+import io.github.henry753951.airplayremote.launcher.NowPlaying
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,5 +22,19 @@ class WidgetRulesTest {
         assertTrue(WidgetRules.besideFavorites(3, 2))
         assertFalse(WidgetRules.besideFavorites(4, 2))
         assertFalse(WidgetRules.besideFavorites(0, 2))
+        assertFalse(WidgetRules.besideFavorites(5, 0))
+    }
+
+    @Test fun `full sleep dial is one hour`() {
+        assertEquals(1f, WidgetRules.sleepDial(90))
+        assertEquals(0.5f, WidgetRules.sleepDial(30))
+    }
+
+    @Test fun `progress moves only while the media plays`() {
+        val np = NowPlaying("a", "t", "", null, playing = true, canNext = false, durationMs = 100_000, positionMs = 20_000)
+        assertEquals(0.5f, WidgetRules.progress(np, 30_000))
+        assertEquals(0.2f, WidgetRules.progress(np.copy(playing = false), 30_000))
+        assertEquals(1f, WidgetRules.progress(np, 900_000))
+        assertEquals(null, WidgetRules.progress(np.copy(durationMs = 0), 30_000))
     }
 }

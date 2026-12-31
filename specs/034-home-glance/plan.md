@@ -8,6 +8,7 @@ Paths are in `app/src/main/kotlin/io/github/henry753951/airplayremote/launcher/u
 
 - `HomeClock.kt` (new): the clock block. `ClockRules.kt` (new): the pure rules for the text and the night.
 - `HomeWidgets.kt` and `WidgetRules.kt` (new): the weather tile, the battery tile and their pure rules.
+- `HomeLiveWidgets.kt` (new): the Now Playing tile and the sleep timer tile.
 - `HomeTopBar.kt`: the clock and the weather go away.
 - `HomeScreen.kt`: the title area is a row of the content and the clock.
 - `HomeTiles.kt`: `TileRow` gets an action for Up.
@@ -23,7 +24,9 @@ Paths are in `app/src/main/kotlin/io/github/henry753951/airplayremote/launcher/u
 - D4: The night goes by the time, not by a sensor: the test TV reports no light sensor.
 - D5: apksim on the Mac cannot run the release build: its native code is 32-bit only. The checks run on the TV.
 - D6: A widget in focus shows its details in the title area also over the Now Playing card, as the top bar does.
-- D7: OK on a widget does nothing, as OK on the old weather control.
+- D7: OK on the weather or the battery does nothing, as OK on the old weather control.
+- D8: The Now Playing card stays, but only while the tile or the card has the focus. It keeps "open the app" and "next".
+- D9: The Now Playing tile stays 1.5 s after the media ends, because a player can have no title between two tracks.
 
 ## Constitution Check
 

@@ -5,7 +5,7 @@
 **Status**: In progress
 **Input**: Owner, 2026-12-31: "в плане дизайна - мб подчеркни чето из standbymode или там home view", then: "заставки не нужны -
 я имел ввиду чтоб ты вдохновился и чето прям на экран самого телика добавил или немного дизайн сменил", and: "может виджеты сделаешь - типо живые плиточки размеров с плиточки аппок? -
-чтоб они рядышком были".
+чтоб они рядышком были", and: "да, делай таймер сна и сейчас играет".
 
 ## User Scenarios and Testing
 
@@ -19,8 +19,8 @@ user reads it from the sofa. The small time in the top bar goes away.
 **Acceptance Scenarios**:
 
 1. **Given** an app in focus, **When** its name is long, **Then** the name ends before the clock.
-2. **Given** music that plays, **When** the Home screen opens, **Then** the Now Playing card and the clock show side by side.
-3. **Given** the last tile of the first row in focus and a card in the title area, **When** the user presses Up, **Then**
+2. **Given** a card in the title area, **When** the Home screen opens, **Then** the card and the clock show side by side.
+3. **Given** an app tile of the first row in focus and a card in the title area, **When** the user presses Up, **Then**
    the card gets the focus.
 4. **Given** a scrolled page, **When** a lower row has the focus, **Then** the clock scrolls away with the title area.
 
@@ -45,6 +45,32 @@ At night the clock is red and the glow of the background is weaker, as the night
 
 **Independent Test**: Set the time of the TV to 23:30. Open the Home screen.
 
+### User Story 4 - Now Playing tile (Priority: P1)
+
+A tile shows the artwork, the title and the progress of the media that plays. It replaces the large card that took the
+title area all the time.
+
+**Independent Test**: Play music. The tile stands first after the favorites. Move to it, then press Up.
+
+**Acceptance Scenarios**:
+
+1. **Given** the tile in focus, **When** the user presses OK, **Then** the media pauses or continues.
+2. **Given** the tile in focus, **When** the user looks at the title area, **Then** the card with the controls shows. Up
+   gives the focus to the card.
+3. **Given** the tile in focus, **When** the media ends, **Then** the first tile gets the focus.
+
+### User Story 5 - Sleep timer tile (Priority: P1)
+
+While the sleep timer runs, a tile shows the minutes that remain and a ring. The control of the top bar starts the timer.
+
+**Independent Test**: Start the timer with the moon in the top bar. The tile shows 30.
+
+**Acceptance Scenarios**:
+
+1. **Given** the tile in focus, **When** the user presses OK, **Then** the timer goes to the next choice.
+2. **Given** 90 minutes on the tile in focus, **When** the user presses OK, **Then** the timer stops, the tile goes away
+   and the first tile gets the focus.
+
 ## Requirements
 
 - **FR-001**: The clock uses the 12-hour or 24-hour setting of the TV. The 12-hour time has no AM or PM mark.
@@ -55,6 +81,9 @@ At night the clock is red and the glow of the background is weaker, as the night
 - **FR-006**: The ring shows the lowest level of the compact entry (spec 023). It is green, and red at 20% or less. The
   tile shows three devices at most. The title area shows all of them.
 - **FR-007**: The night is from 23:00 to 06:00 in the time zone of the TV.
+- **FR-008**: The Now Playing tile and the timer tile stand before the weather and the battery. They come and go with no
+  move of the rows below. Tiles past the fifth column scroll to the side.
+- **FR-009**: The full ring of the timer is one hour.
 
 ## Success Criteria
 
