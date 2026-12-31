@@ -17,8 +17,8 @@ service and capture consent. The Android source namespace is
 | `remote` | Remote receiver lifecycle and process-local observable state |
 | `remote.protocol` | Kotlin/JNI adapter to the Rust remote protocol library |
 | `remote.identity` | Device-protected pairing identity and input preferences |
-| `remote.input` | Input strategies, persistent local ADB and accessibility integration |
-| `platform` | Network-interface inspection |
+| `remote.input` | Input strategies and accessibility integration |
+| `platform` | Network interfaces, the TCP server for short requests, the log |
 | `audiooutput` | Speaker discovery, capture consent session and sender service |
 | `audiooutput.protocol` | Adapted AirBridge sender, ALAC, crypto and clock calibration |
 
@@ -28,10 +28,31 @@ to a screen. `RemoteEngine` reports pairing requests through a callback supplied
 the coordinator, without depending on an Activity. Native callbacks and StateFlow
 carry events to the UI; no polling is introduced by these boundaries.
 
-`InputRouter` uses ordered, lazy input strategies. Automatic mode tries hardware,
-then local ADB, then accessibility. Explicit modes call only their selected
-backend. An accepted command is never replayed through a later strategy. The ADB
-adapter retains the persistent input channel rather than spawning a process per key.
+`InputRouter` uses ordered, lazy input strategies. Automatic mode tries
+accessibility, then hardware. Explicit modes call only their selected
+backend. An accepted command is never replayed through a later strategy.
+`LocalAdbDriver` is an empty stub: Android switches wireless debugging off after
+a restart, so ADB cannot be a key path.
+
+`SocketServer` in `platform` carries the MCP server and the Shortcuts server. It
+limits the connections, gives each request one deadline and keeps the error of one
+client inside its connection. `HapServer` has the same limits for HomeKit.
+
+## Quality gate
+
+CI stops on a new finding or on lower coverage (spec 033):
+
+| Check | Command | Existing findings |
+| --- | --- | --- |
+| Kotlin static analysis | `./gradlew :app:detekt` | `config/detekt-baseline.xml` |
+| Android Lint | `./gradlew :app:lintRelease` | `config/lint-baseline.xml` |
+| Kotlin coverage | `./gradlew :app:koverVerifyDebug` | the limit in `app/build.gradle.kts` |
+| Rust analysis | `cargo clippy -p atv-core --all-targets -- -D warnings` in `remote/` | none |
+| Rust coverage | `cargo llvm-cov -p atv-core --fail-under-lines N` in `remote/` | the limit in `build.yml` |
+| Native host tests | `scripts/test-native.sh` | none |
+
+A baseline only gets smaller. `:app:detektBaseline` and `:app:updateLintBaselineRelease`
+write it again after a file moves.
 
 These boundaries apply single responsibility and dependency inversion where the
 runtime has concrete responsibilities to separate. Native adapters encapsulate
