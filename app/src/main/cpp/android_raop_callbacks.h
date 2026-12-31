@@ -46,11 +46,14 @@ typedef struct {
        establish their timeline after the real duration is known, not at duration 0 */
     pthread_cond_t play_ready_cond;
     int play_ready;
+    int stopping;
     AudioEngine *audio_engine;
 } android_callback_ctx_t;
 
 void android_callbacks_init(android_callback_ctx_t *ctx, JNIEnv *env, jobject callback_obj);
 void android_callbacks_destroy(android_callback_ctx_t *ctx, JNIEnv *env);
+/* Ends the wait of a /play request, so that a stop on the main thread does not wait for it. */
+void android_callbacks_cancel_wait(android_callback_ctx_t *ctx);
 void android_callbacks_fill(raop_callbacks_t *cbs, android_callback_ctx_t *ctx);
 void android_callbacks_update_playback_info(android_callback_ctx_t *ctx, double position,
                                              double duration, float rate, int ready);

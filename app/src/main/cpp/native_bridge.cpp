@@ -164,6 +164,7 @@ Java_io_github_henry753951_airplayremote_airplay_bridge_NativeBridge_nativeStop(
     server_ctx_t *ctx = (server_ctx_t *)(intptr_t)handle;
     if (!ctx || !ctx->raop) return;
 
+    android_callbacks_cancel_wait(&ctx->cb_ctx);
     raop_stop_httpd(ctx->raop);
     LOGI("AirPlay server stopped");
 

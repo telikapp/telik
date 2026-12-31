@@ -1,0 +1,60 @@
+diff --git a/lib/raop_handlers.h b/lib/raop_handlers.h
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -892,7 +892,7 @@
+         if (!hk_setup) {
+ #endif
+         plist_get_data_val(req_eiv_node, &eiv, &eiv_len);
+-        memcpy(aesiv, eiv, 16);
++        if (eiv) memcpy(aesiv, eiv, eiv_len < 16 ? eiv_len : 16); /* Telik: the sender gives the length */
+         free(eiv);	
+         logger_log(raop->logger, LOGGER_DEBUG, "eiv_len = %llu", eiv_len);
+         if (logger_debug) {
+@@ -904,7 +904,8 @@
+         char* ekey = NULL;
+         uint64_t ekey_len = 0;
+         plist_get_data_val(req_ekey_node, &ekey, &ekey_len);
+-        memcpy(eaeskey,ekey,72);
++        if (ekey_len > 72) ekey_len = 72; /* Telik: the sender gives the length */
++        if (ekey) memcpy(eaeskey, ekey, ekey_len);
+         free(ekey);
+         logger_log(raop->logger, LOGGER_DEBUG, "ekey_len = %llu", ekey_len);
+         // eaeskey is 72 bytes, aeskey is 16 bytes
+diff --git a/lib/raop_rtp_mirror.c b/lib/raop_rtp_mirror.c
+--- a/lib/raop_rtp_mirror.c
++++ b/lib/raop_rtp_mirror.c
+@@ -41,6 +41,7 @@
+ #include "stream.h"
+ #include "utils.h"
+ #include "plist/plist.h"
++#include "telik_params.h"
+ 
+ #ifdef _WIN32
+ #define CAST (char *)
+@@ -387,7 +388,12 @@
+             /* "streaming report" packets have no timestamp in packet[8:15] */
+ 
+             if (payload == NULL) {
+-                payload = malloc(payload_size);
++                /* Telik: the sender gives the size. A negative or a very large size stops the app. */
++                if (!telik_packet_size_ok(payload_size) || !(payload = malloc(payload_size + 1))) {
++                    logger_log(raop_rtp_mirror->logger, LOGGER_ERR, "raop_rtp_mirror: wrong payload size %d", payload_size);
++                    conn_reset = true;
++                    break;
++                }
+                 readstart = 0;
+             }
+ 
+@@ -662,6 +668,12 @@
+                 if (sps_pps) {
+                     free(sps_pps);
+                     sps_pps = NULL;
++                }
++                /* Telik: without the parameter sets the next video packet has nothing to prepend. */
++                prepend_sps_pps = false;
++                if (!telik_params_ok(payload, payload_size)) {
++                    logger_log(raop_rtp_mirror->logger, LOGGER_ERR, "raop_rtp_mirror: wrong size of the SPS or PPS");
++                    break;
+                 }
+                 /* test for a H265 VPS/SPS/PPS */
+                 unsigned char hvc1[] = { 0x68, 0x76, 0x63, 0x31 };
