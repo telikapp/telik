@@ -46,17 +46,21 @@ internal fun Backdrop(
     scroll: ScrollState,
 ) {
     val info = infoState.value
-    val shelf = shelfState.value?.takeIf { it.packageName == info?.pkg }
+    val shelf = shelfState.value?.takeIf { it.packageName == info?.pkg || (info?.pkg == null && info?.widget != Widget.PLAYING) }
     val shelfCard = rememberPoster(shelf?.artUri).value
-    val shelfLarge = rememberLargePoster(shelf?.artUri)
     val playing = np?.art
     val npColor by produceState<Int?>(null, playing) {
         value = playing?.let { withContext(Dispatchers.Default) { BannerCache.mainColor(it) } }
     }
-    // The art of a focused program wins over the art of the media that plays. Its large version
-    // replaces the card-size one when it arrives.
-    val large = rememberLargePoster(info?.artUri)
-    val npArt = info?.art?.let { large ?: it } ?: shelf?.let { shelfLarge ?: shelfCard?.bitmap } ?: playing
+    // The art of a focused program wins over the art of the media that plays.
+    val uri = if (info?.art != null) info.artUri else shelf?.artUri
+    val program by rememberSettledArt(uri, info?.art)
+    val npArt = when {
+        info?.widget == Widget.WEATHER -> null
+        uri != null -> program?.takeIf { it.first == uri }?.second
+        else -> info?.art ?: playing
+    }
+    val loading = uri != null && program?.first != uri
     val pkg = info?.pkg
     val appColor = rememberArt(info?.artKey).value?.color
     val target = when {
@@ -88,22 +92,26 @@ internal fun Backdrop(
         val bakedState = produceState<Pair<android.graphics.Bitmap, ImageBitmap>?>(npArt?.let { a -> ShelfBake.peek(a)?.let { a to it } }, npArt) {
             value = npArt?.let { art -> art to (ShelfBake.peek(art) ?: withContext(Dispatchers.Default) { ShelfBake.bake(art) }) }
         }
-        bakedState.value?.takeIf { it.first === npArt }?.second?.let { image ->
-            Box(
-                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(0.78f).drawBehind {
-                    val fadeRange = ShelfHeight.toPx()
-                    // The art goes away as the rows scroll up. The scroll is read in the draw phase only.
-                    val a = shelfAlpha * (1f - scroll.value / fadeRange).coerceIn(0f, 1f)
-                    if (a > 0f) {
-                        drawImage(
-                            image, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                            alpha = a, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
-                        )
-                    }
-                },
-            )
+        val image = bakedState.value?.takeIf { it.first === npArt }?.second
+        val fade = rememberArtFade(image, loading || (npArt != null && image == null), fancy)
+        Box(
+            Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(0.78f).drawBehind {
+                // The art goes away as the rows scroll up. The scroll is read in the draw phase only.
+                val a = shelfAlpha * (1f - scroll.value / ShelfHeight.toPx()).coerceIn(0f, 1f)
+                fade.from?.let { drawArt(it, a * (1f - fade.progress.value)) }
+                fade.to?.let { drawArt(it, a * fade.progress.value) }
+            },
+        )
+        androidx.compose.animation.Crossfade(info?.scene, animationSpec = tween(if (fancy) 450 else 0), label = "weather") { scene ->
+            if (scene != null) WeatherBackdrop(scene, fancy)
         }
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawArt(image: ImageBitmap, alpha: Float) {
+    if (alpha <= 0f) return
+    val size = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())
+    drawImage(image, dstSize = size, alpha = alpha, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
 }
 
 /**

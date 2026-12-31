@@ -64,9 +64,12 @@ internal fun WidgetTiles(
 private fun WeatherTile(report: WeatherReport, fancy: Boolean, onFocused: (FocusInfo) -> Unit) {
     val fahrenheit = Weather.fahrenheit()
     val city = Weather.cityName(LocalContext.current) ?: Weather.zoneCity(java.util.TimeZone.getDefault().id).orEmpty()
+    val info = FocusInfo("", "", forecast = true, widget = Widget.WEATHER, scene = WeatherScene.of(report.now.code, report.now.isDay))
+    var focused by remember { mutableStateOf(false) }
+    ReportChange(info, { focused }, onFocused)
     val sky = skyColors(WidgetRules.sky(report.now.code, report.now.isDay))
     FocusTile(
-        fancy, Modifier.size(TileW, TileH), false, { onFocused(FocusInfo("", "", forecast = true, widget = Widget.WEATHER)) }, {}, null,
+        fancy, Modifier.onFocusChanged { focused = it.hasFocus }.size(TileW, TileH), false, { onFocused(info) }, {}, null,
         grow = FocusGrow, glow = sky.first(),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(sky)).padding(horizontal = 14.dp, vertical = 10.dp)) {

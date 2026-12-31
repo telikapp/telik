@@ -18,6 +18,12 @@
   The timer: 30, 60, 90, off, and the focus after the tile goes away.
 - [x] T014 [US6] Remove the white frame and add `FrameWatch` with unit tests. Check on the TV after a heavy app.
   2026-12-31: exit 0, 366 tests. Four returns from YouTube: no frame, the effects stay on.
+- [x] T015 [US7] Put the first row at the bottom with `DockRules` and unit tests. Check Down, Up and Home on the TV.
+  2026-12-31: screenshots. The art of the first app shows at the start.
+- [x] T016 [US8] Draw the weather landscapes and their motion, with unit tests for the codes. Check on the TV.
+  2026-12-31: all 14 scenes rendered on the TV hardware. Clouds at night seen on the Home screen: 257 frames in 5 seconds.
+- [x] T017 [US8] Change the pictures with a cross-fade and show each picture one time. Check on a recording of the TV.
+  2026-12-31: no empty screen and no picture two times. The full gate: exit 0, 371 tests.
 - [ ] T009 Check on the TV: the night tone after 23:00, music from the iPhone, two or more
   battery devices, the widgets on a row of their own, 12-hour time, a long name.
 - [ ] T010 The owner accepts the look (SC-002).

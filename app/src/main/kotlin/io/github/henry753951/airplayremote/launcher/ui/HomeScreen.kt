@@ -170,11 +170,13 @@ internal fun HomeScreen(
     val shelf = remember { mutableStateOf<io.github.henry753951.airplayremote.launcher.PreviewItem?>(null) }
     val previews = androidx.compose.runtime.rememberUpdatedState(state.previews)
     LaunchedEffect(Unit) {
-        snapshotFlow { info.value?.pkg }.collectLatest { pkg ->
-            shelf.value = null
-            val list = pkg?.let { previews.value[it] }.orEmpty()
+        // The programs can load after the focus, so a new list counts too.
+        snapshotFlow { info.value?.pkg?.let { it to previews.value[it].orEmpty().distinctBy { p -> p.artUri } } }.collectLatest { target ->
+            // Spec 034 US7: a widget or the top bar has no art of its own, so the art of the last app stays.
+            val (pkg, list) = target ?: return@collectLatest
+            if (shelf.value?.packageName != pkg) shelf.value = null
             if (list.isEmpty()) return@collectLatest
-            delay(300)
+            if (shelf.value == null) delay(300)
             var i = 0
             while (true) {
                 shelf.value = list[i++ % list.size]
@@ -196,7 +198,14 @@ internal fun HomeScreen(
     val constant = listOf(weather.value != null, state.batteries.isNotEmpty()).count { it }
     val widgets = if (editing != null) 0 else constant + listOf(playing != null, state.sleepEnd != null).count { it }
     val widgetsBeside = WidgetRules.besideFavorites(state.favorites.size, constant)
-    val topRows = if (widgets == 0 || widgetsBeside) 1 else 0
+    val dockRows = (if (editing == null && state.favorites.isNotEmpty()) 1 else 0) + if (widgets > 0 && !widgetsBeside) 1 else 0
+    // Row 0 is the dock. Without it, row 1 has its place.
+    val topRows = if (dockRows > 0) 0 else 1
+    val screenPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val screenHeight = with(density) { screenPx.toDp().value.toInt() }
+    val shelfHeight = if (editing != null) ShelfHeight else {
+        DockRules.shelfHeight(screenHeight, dockRows.coerceAtLeast(1), titled = dockRows == 0 || state.favoritesSuggested).dp
+    }
     val widgetFocused by remember { derivedStateOf { info.value?.widget } }
     val widgetGone = when (widgetFocused) {
         Widget.PLAYING -> playing == null
@@ -283,7 +292,7 @@ internal fun HomeScreen(
                         topBar = topFocused || (widgetFocused != null && card == null),
                     )
                     Row(
-                        Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
+                        Modifier.fillMaxWidth().height(shelfHeight).padding(horizontal = SafeH),
                         horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Bottom,
                     ) {
                     androidx.compose.animation.AnimatedContent(

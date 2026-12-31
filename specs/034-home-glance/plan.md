@@ -10,6 +10,7 @@ Paths are in `app/src/main/kotlin/io/github/henry753951/airplayremote/launcher/u
 - `HomeWidgets.kt` and `WidgetRules.kt` (new): the weather tile, the battery tile and their pure rules.
 - `HomeLiveWidgets.kt` (new): the Now Playing tile and the sleep timer tile.
 - `FrameWatch.kt` (new): the rule for the plain look. `HomeControls.kt`: no white frame.
+- `DockRules.kt` (new): the height of the title area that puts the first row at the bottom.
 - `HomeTopBar.kt`: the clock and the weather go away.
 - `HomeScreen.kt`: the title area is a row of the content and the clock.
 - `HomeTiles.kt`: `TileRow` gets an action for Up.
@@ -35,3 +36,6 @@ Paths are in `app/src/main/kotlin/io/github/henry753951/airplayremote/launcher/u
 ## Constitution Check
 
 The change adds no network use, no permission and no log line. The check on a real TV stays an open task.
+- `WeatherArt` draws the landscape one time into a 1280×720 bitmap on a background thread. `WeatherMotion` draws the moving
+  parts in the draw phase, and `WeatherBackdrop` joins them.
+- `ArtFade` holds the two pictures of a cross-fade. `rememberSettledArt` picks one size for each link.

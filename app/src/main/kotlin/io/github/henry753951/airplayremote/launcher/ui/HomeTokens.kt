@@ -61,6 +61,8 @@ internal data class FocusInfo(
     val forecast: Boolean = false,
     /** Spec 034: the widget in focus. The title area shows its details also over a card. */
     val widget: Widget? = null,
+    /** Spec 034 US8: the landscape behind the forecast. */
+    val scene: WeatherScene? = null,
 )
 
 @OptIn(ExperimentalFoundationApi::class)

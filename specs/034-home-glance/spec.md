@@ -78,6 +78,26 @@ it stayed until the Home screen started again. Now the tile in focus only grows,
 
 **Independent Test**: Open a heavy app, press Home and move the focus. The tile in focus grows and has no frame.
 
+### User Story 7 - One row at the start (Priority: P1)
+
+Owner, 2026-12-31: "при входе была только одна полоса видна аппок - и та внизу, а по нажатию вниз все остальные
+появлялись - типо как в эпл тв". The first screen shows the art, the title area and one row at the bottom.
+
+**Independent Test**: Press Home. Only the row of favorites and widgets shows, at the lower edge. Press Down.
+
+**Acceptance Scenarios**:
+
+1. **Given** the first screen, **When** the user presses Down, **Then** the page scrolls and the other rows show.
+2. **Given** the other rows, **When** the user goes Up to the first row or presses Home, **Then** the first screen comes back.
+3. **Given** widgets on a row of their own, **When** the first screen shows, **Then** both rows show at the bottom.
+
+### User Story 8 - Weather on the whole screen (Priority: P2)
+
+The owner moves the focus to the weather tile and the whole screen shows the weather as a moving landscape.
+
+1. **Given** rain, **When** the weather tile gets the focus, **Then** rain falls over the hills behind the forecast.
+2. **Given** the art of an app shows, **When** the focus goes to another app, **Then** the art changes smoothly.
+
 ## Requirements
 
 - **FR-010**: The plain look shows the focus with growth only. This replaces the white frame of specs 001 and 005.
@@ -95,6 +115,17 @@ it stayed until the Home screen started again. Now the tile in focus only grows,
 - **FR-008**: The Now Playing tile and the timer tile stand before the weather and the battery. They come and go with no
   move of the rows below. Tiles past the fifth column scroll to the side.
 - **FR-009**: The full ring of the timer is one hour.
+
+- **FR-012**: The tiles of the first row end at the lower safe edge. No part of the next row shows.
+- **FR-013**: The move mode keeps the small title area, so more rows show.
+- **FR-014**: The art of the first app shows when the Home screen starts, also when the list of programs loads later than
+  the focus. It stays while a widget or the top bar has the focus. The Now Playing tile shows the art of the media.
+- **FR-015**: The weather tile in focus shows a landscape on the whole screen for clear sky, some clouds, clouds, fog, rain,
+  snow and a storm, by day and by night. Code draws it, so the app has no picture files.
+- **FR-016**: Rain, snow, stars and thin clouds move only while the landscape shows and the effects are on. A flash of the
+  storm comes one time in 7 seconds.
+- **FR-017**: A picture changes to the next one with a cross-fade. The last picture stays until the next one is ready. A
+  picture on the screen is not replaced by another size of itself, and an app does not show the same link two times.
 
 ## Success Criteria
 
