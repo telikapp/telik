@@ -3,7 +3,7 @@ package io.github.henry753951.airplayremote
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
+import io.github.henry753951.airplayremote.platform.ForegroundStart
 import io.github.henry753951.airplayremote.runtime.AirPlayService
 
 class BootReceiver : BroadcastReceiver() {
@@ -17,6 +17,6 @@ class BootReceiver : BroadcastReceiver() {
 
         val serviceIntent = Intent(context, AirPlayService::class.java)
             .setAction(AirPlayService.ACTION_START_SERVER)
-        ContextCompat.startForegroundService(context, serviceIntent)
+        ForegroundStart.request(context, serviceIntent)
     }
 }

@@ -183,10 +183,19 @@ object IphoneLink {
             handler.postDelayed(reopen, LinkRules.openDelayMs(++openTries))
             return
         }
+        val gatt = bm.openGattServer(ctx, serverCallback)
+        if (gatt == null) {
+            // Bluetooth is on but does not give a server yet. An advertisement without it leads to no service.
+            Log.w(TAG, "no GATT server")
+            _state.value = State(Status.NO_BLUETOOTH)
+            handler.removeCallbacks(reopen)
+            handler.postDelayed(reopen, LinkRules.openDelayMs(++openTries))
+            return
+        }
+        server = gatt
         openTries = 0
         advertiseTries = 0
         stalls = 0
-        server = bm.openGattServer(ctx, serverCallback)
         advertise(true)
         _state.value = State(Status.WAITING, adapter.name)
         Log.i(TAG, "start: bonded=${adapter.bondedDevices.size}")

@@ -48,7 +48,7 @@ object IphoneNotifications : IphoneLink.Listener {
     private var app: Context? = null
     private val close = Runnable { showNext() }
     /** The uids that showed a panel. iOS sends some notifications again as new after a reconnect. */
-    private val shown = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
+    private val shown = ShownOnce()
 
     fun start(context: Context) {
         val ctx = context.applicationContext
@@ -82,8 +82,7 @@ object IphoneNotifications : IphoneLink.Listener {
         val off = IphoneRules.parseOff(prefs[Prefs.IPHONE_APPS_OFF])
         val p = IphoneRules.panel(n, apps.getString(n.app, null), off, prefs[Prefs.IPHONE_PRIVATE], actions) ?: return
         if (!apps.contains(n.app)) apps.edit { putString(n.app, p.app) }
-        if (!shown.add(n.uid)) return
-        if (shown.size > 500) shown.remove(shown.first())
+        if (!shown.add(n)) return
         io.execute {
             // The first panel of an app shows before its icon arrives. Draw it again with the icon.
             if (lookup(ctx, apps, n.app)) main.post {
@@ -104,6 +103,7 @@ object IphoneNotifications : IphoneLink.Listener {
     }
 
     override fun onRemoved(uid: Long) {
+        shown.remove(uid)
         NotificationStore.removeIphone(uid)
         app?.getSystemService(NotificationManager::class.java)?.cancel(CHANNEL, uid.toInt())
         main.post { if (queue.remove(uid)) showNext() }
@@ -124,6 +124,7 @@ object IphoneNotifications : IphoneLink.Listener {
     /** Spec 031 FR-003: removes the cards, the posts and the panels of the notifications that the iPhone no longer has. */
     override fun onSync(uids: Set<Long>) {
         val ctx = app ?: return
+        shown.keep(uids)
         val removed = NotificationStore.keepIphone(uids)
         cancelPosts(ctx, uids)
         if (removed.isNotEmpty()) Log.i(TAG, "sync: removed=${removed.size}")
