@@ -1,6 +1,5 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
-import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
@@ -17,14 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -92,32 +87,6 @@ private fun Forecast(report: io.github.henry753951.airplayremote.weather.Weather
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun Clock(weather: State<io.github.henry753951.airplayremote.weather.WeatherReport?>, fancy: Boolean, onWeatherFocus: () -> Unit) {
-    val ctx = LocalContext.current
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000L - now % 60_000L)
-        }
-    }
-    val text = remember(now) { android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 006 US9: the weather is focusable; its focus shows the forecast in the title area.
-        weather.value?.let { report ->
-            Control(fancy, Modifier.height(48.dp), CircleShape, onWeatherFocus, {}) { color ->
-                Row(Modifier.padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-        Text(text, color = Color.White, fontSize = TvType.Title3, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, softWrap = false,
-        )
     }
 }
 

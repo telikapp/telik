@@ -178,6 +178,14 @@ class BatteryRulesTest {
         assertEquals(phone.levels, BatteryRules.compact(phone))
     }
 
+    @Test fun ringShowsTheLowestLevelOfTheEntry() {
+        val l = Level(Part.LEFT, 100, false)
+        val r = Level(Part.RIGHT, 40, false)
+        val c = Level(Part.CASE, 5, false)
+        assertEquals(r, BatteryRules.lowest(BatteryRules.Pill(Device.BUDS, "AirPods", listOf(l, r, c))))
+        assertEquals(null, BatteryRules.lowest(BatteryRules.Pill(Device.IPHONE, "iPhone", emptyList())))
+    }
+
     private fun label(l: Level) = when (l.part) {
         Part.LEFT -> "L ${l.percent}"
         Part.RIGHT -> "R ${l.percent}"

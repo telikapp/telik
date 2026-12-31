@@ -42,6 +42,7 @@ internal fun Backdrop(
     shelfState: State<io.github.henry753951.airplayremote.launcher.PreviewItem?>,
     np: NowPlaying?,
     fancy: Boolean,
+    night: State<Boolean>,
     scroll: ScrollState,
 ) {
     val info = infoState.value
@@ -66,6 +67,8 @@ internal fun Backdrop(
         else -> info?.entry?.accent()?.first()
     } ?: IdleGlow
     val glow by animateColorAsState(target, tween(if (fancy) 600 else 0), label = "glow")
+    // Spec 034 US3: the night tone.
+    val tone = if (night.value) 0.12f else 0.30f
     val shelfAlpha = if (fancy) 0.8f else 0.6f
 
     Box(
@@ -74,7 +77,7 @@ internal fun Backdrop(
         Modifier.fillMaxSize().drawBehind {
             drawRect(
                 Brush.verticalGradient(
-                    0f to lerp(BaseColor, glow, 0.30f), 0.5f to lerp(BaseColor, glow, 0.07f), 1f to BaseColor,
+                    0f to lerp(BaseColor, glow, tone), 0.5f to lerp(BaseColor, glow, tone / 4), 1f to BaseColor,
                 ),
             )
         },

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -184,13 +185,16 @@ internal fun HomeScreen(
             delay(10 * 60_000L)
         }
     }
-    val weatherFocus: () -> Unit = remember { { info.value = FocusInfo("", "", forecast = true); focusStamp.intValue++ } }
+    val widgets = if (editing != null) 0 else listOf(weather.value != null, state.batteries.isNotEmpty()).count { it }
+    val widgetsBeside = WidgetRules.besideFavorites(state.favorites.size, widgets)
+    val topRows = if (widgets == 0 || widgetsBeside) 1 else 0
+    val widgetFocused by remember { derivedStateOf { info.value?.widget == true } }
 
     // Rows scroll as a whole (HIG: never half a row). The top rows keep the page at the top; a
     // lower row moves up to a fixed place under the safe area.
     val rowTops = remember { mutableStateMapOf<Int, Int>() }
     val onRowFocus = { row: Int ->
-        val target = if (row <= 1) 0 else ((rowTops[row] ?: 0) - with(density) { RowPivot.roundToPx() }).coerceAtLeast(0)
+        val target = if (row <= topRows) 0 else ((rowTops[row] ?: 0) - with(density) { RowPivot.roundToPx() }).coerceAtLeast(0)
         scope.launch { scroll.animateScrollTo(target, tween(320, easing = FastOutSlowInEasing)) }
         Unit
     }
@@ -214,7 +218,10 @@ internal fun HomeScreen(
     LaunchedEffect(pending) { if (pending == null) attention = null else { delay(ATTENTION_DELAY_MS); attention = pending } }
 
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { userMoved = true; false }) {
-        Backdrop(info, shelf, state.nowPlaying, fancy, scroll)
+        val now = rememberLocalTime()
+        val night = remember { derivedStateOf { ClockRules.isNight(now.value.toLocalTime()) } }
+        val shelfFocus = remember { FocusRequester() }
+        Backdrop(info, shelf, state.nowPlaying, fancy, night, scroll)
       CompositionLocalProvider(LocalTitleShown provides titleShown) {
 
         val defaultSpec = LocalBringIntoViewSpec.current
@@ -238,9 +245,7 @@ internal fun HomeScreen(
                         RoundControl(Icons.Default.Settings, telikLabel, fancy, labelFocus(telikLabel), onClick = onTelik)
                         RoundControl(Icons.Default.Search, searchLabel, fancy, labelFocus(searchLabel), onClick = onSearch)
                         RoundControl(Icons.Default.Tune, settingsLabel, fancy, labelFocus(settingsLabel), onClick = onSettings)
-                        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                            BatteryPills(state.batteries)
-                        }
+                        Box(Modifier.weight(1f))
                         // 017 US5, spec 023 FR-002: the bell always shows. The unread count is a red badge.
                         val bellLabel = stringResource(R.string.home_notifications)
                         Box(Modifier.focusRequester(bellFocus).focusGroup()) {
@@ -250,15 +255,18 @@ internal fun HomeScreen(
                             ) { onNotifications(true) }
                         }
                         SleepPill(state.sleepEnd, fancy, focusOn, onSleep)
-                        Clock(weather, fancy, weatherFocus)
                     }
 
                     // Title area (the Top Shelf place): a problem, the media that plays, or the item in focus.
                     // Spec 023 FR-005: one height, and a cross-fade when the kind of content changes.
-                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint, topFocused)
+                    val shelfContent = ShelfContent(attention, state.nowPlaying, state.nowPlayingHint, state.listingsHint, topFocused || widgetFocused)
+                    Row(
+                        Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Bottom,
+                    ) {
                     androidx.compose.animation.AnimatedContent(
                         shelfContent,
-                        Modifier.fillMaxWidth().height(ShelfHeight).padding(horizontal = SafeH),
+                        Modifier.weight(1f).fillMaxHeight().focusRequester(shelfFocus).focusGroup(),
                         transitionSpec = {
                             androidx.compose.animation.fadeIn(tween(if (fancy) 220 else 0)) togetherWith
                                 androidx.compose.animation.fadeOut(tween(if (fancy) 160 else 0)) using null
@@ -280,11 +288,20 @@ internal fun HomeScreen(
                             }
                         }
                     }
+                    HomeClock(now)
+                    }
 
                     // Row 0: favorites, the top row of the grid. It never gets a title, as the Apple TV dock.
                     val byPackage = state.editTiles.associateBy { it.packageName }
                     val inputs = state.inputs.associateBy { it.id }
                     var firstSet = false
+                    // Spec 034 D2: the clock narrows the card, so Up from the first row goes to it from each column.
+                    var firstRowSet = false
+                    fun firstRowUp(): () -> Boolean {
+                        if (firstRowSet || editing != null) return { false }
+                        firstRowSet = true
+                        return { runCatching { shelfFocus.requestFocus() }.getOrDefault(false) }
+                    }
                     fun firstMod(): Modifier = if (!firstSet) { firstSet = true; Modifier.focusRequester(firstTile) } else Modifier
                     // Move mode, as on Apple TV: the arrows move the tile, OK ends the mode.
                     fun moveMod(pkg: String): Modifier = Modifier.focusRequester(moveFocus).onPreviewKeyEvent { e ->
@@ -298,7 +315,7 @@ internal fun HomeScreen(
                     }
                     if (editing == null && state.favorites.isNotEmpty()) {
                         RowTitle(if (state.favoritesSuggested) stringResource(R.string.home_fav_suggested) else null)
-                        TileRow(0, rowTops, onRowFocus) {
+                        TileRow(0, rowTops, onRowFocus, onUp = firstRowUp()) {
                             state.favorites.forEach { key ->
                                 val selected = state.editingFavorite == key
                                 val tag = "fav:$key"
@@ -323,7 +340,11 @@ internal fun HomeScreen(
                                         }
                                 }
                             }
+                            if (widgetsBeside) WidgetTiles(weather.value, state.batteries, fancy, focusOn)
                         }
+                    }
+                    if (widgets > 0 && !widgetsBeside) {
+                        TileRow(0, rowTops, onRowFocus, onUp = firstRowUp()) { WidgetTiles(weather.value, state.batteries, fancy, focusOn) }
                     }
 
                     // Row 1: Continue watching (US5), Watch Next of other apps.
@@ -331,7 +352,7 @@ internal fun HomeScreen(
                     val recentIndex = if (watching.isEmpty()) 1 else 2
                     if (watching.isNotEmpty()) {
                         RowTitle(stringResource(R.string.home_cw_title))
-                        TileRow(1, rowTops, onRowFocus) {
+                        TileRow(1, rowTops, onRowFocus, onUp = firstRowUp()) {
                             watching.forEach { item ->
                                 // One composition for each item, so its state never moves to another card.
                                 androidx.compose.runtime.key(item.packageName, item.id) {
@@ -346,7 +367,7 @@ internal fun HomeScreen(
                     val afterInstalls = if (installs.isEmpty()) recentIndex else recentIndex + 1
                     if (installs.isNotEmpty()) {
                         RowTitle(stringResource(R.string.home_installing_title))
-                        TileRow(recentIndex, rowTops, onRowFocus) {
+                        TileRow(recentIndex, rowTops, onRowFocus, onUp = firstRowUp()) {
                             installs.forEach { InstallTile(it, fancy, focusOn) }
                         }
                     }
@@ -356,7 +377,7 @@ internal fun HomeScreen(
                     val gridStart = if (recentApps.isEmpty()) afterInstalls else afterInstalls + 1
                     if (recentApps.isNotEmpty()) {
                         RowTitle(stringResource(R.string.home_recent_title))
-                        TileRow(afterInstalls, rowTops, onRowFocus) {
+                        TileRow(afterInstalls, rowTops, onRowFocus, onUp = firstRowUp()) {
                             recentApps.forEach { app ->
                                 val tag = "recent:" + app.packageName
                                 AppTileView(
@@ -375,7 +396,7 @@ internal fun HomeScreen(
                     val gridLines = gridTiles.chunked(Columns)
                     val gridRows = gridLines.size
                     gridLines.forEachIndexed { r, line ->
-                        TileRow(gridStart + r, rowTops, onRowFocus, scrollable = false) {
+                        TileRow(gridStart + r, rowTops, onRowFocus, scrollable = false, onUp = firstRowUp()) {
                             line.forEach { app ->
                                 val moving = editing == app.packageName
                                 AppTileView(

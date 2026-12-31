@@ -410,6 +410,7 @@
     <string name="setting_iphone_calls_only_desc">Во время видео панель показывается только для звонка. Остальные уведомления попадают в список.</string>
     <string name="setting_battery">Заряд Apple-устройств рядом</string>
     <string name="setting_battery_desc">Показывать на главном экране и на заставке заряд iPhone, AirPods рядом с ТВ и наушников, подключённых к ТВ. Для iPhone нужны уведомления выше.</string>
+    <string name="battery_title">Заряд</string>
     <string name="battery_left">Л %1$d</string>
     <string name="battery_right">П %1$d</string>
     <string name="battery_case">кейс %1$d</string>
