@@ -160,4 +160,32 @@ class OAuthServerTest {
         assertEquals(400, s.token(mapOf("grant_type" to "refresh_token", "refresh_token" to j.getString("refresh_token"))).first)
         assertEquals(0, s.clientCount())
     }
+
+    @Test fun manyRegistrationsDoNotDisconnectAConnectedClient() {
+        val (client, code) = code()
+        val token = exchange(client, code).second.getString("access_token")
+        repeat(OAuthServer.MAX_CLIENTS * 3) { register() }
+        assertTrue(s.valid("Bearer $token"))
+        assertEquals(OAuthServer.MAX_CLIENTS, s.clientCount())
+    }
+
+    @Test fun aNewClientIsRefusedWhenAllClientsHaveAccess() {
+        repeat(OAuthServer.MAX_CLIENTS) { val (client, code) = code(); exchange(client, code) }
+        assertEquals(503, s.register("""{"redirect_uris":["$callback"]}""").first)
+    }
+
+    @Test fun longOrManyRedirectsAreRefused() {
+        val many = List(11) { "\"$callback\"" }.joinToString(",")
+        assertEquals(400, s.register("""{"redirect_uris":[$many]}""").first)
+        val long = "http://127.0.0.1/" + "a".repeat(3000)
+        assertEquals(400, s.register("""{"redirect_uris":["$long"]}""").first)
+    }
+
+    @Test fun answeredAndExpiredRequestsDoNotBlockANewOne() {
+        val client = register()
+        repeat(OAuthServer.MAX_PENDING) { s.answer((authorize(client) as OAuthServer.Start.Ok).pending.id, allow = false) }
+        repeat(OAuthServer.MAX_PENDING) { assertTrue(authorize(client) is OAuthServer.Start.Ok) }
+        now += OAuthServer.CONFIRM_MS + 1
+        assertTrue(authorize(client) is OAuthServer.Start.Ok)
+    }
 }

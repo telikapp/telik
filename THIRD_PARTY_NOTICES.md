@@ -9,6 +9,10 @@ at revision `12d4fa781b86aaac6135e9279044d8a0f81fce21`.
 Local changes integrate the package, cancellation, capture cleanup and input
 validation. The full upstream license is retained in
 [`licenses/AirBridge-Apache-2.0.txt`](licenses/AirBridge-Apache-2.0.txt).
+
+The ALAC encoder (`AlacCodec.kt`) follows the bit stream and the algorithms of
+`libavcodec/alacenc.c` of FFmpeg, as its header says. That file is
+LGPL-2.1-or-later. LGPL-2.1-or-later code can be part of this GPL-3.0 application.
 AirBridge credits the Apache-2.0 clean-room
 [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp) reference
 and pyatv wire conventions. Bouncy Castle `bcprov-jdk18on` 1.79 supplies crypto

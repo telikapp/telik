@@ -15,6 +15,7 @@
 struct telik_hk {
     char *device_id;
     struct pair_setup_context *setup;
+    int next_state; /* the pairing message that must come now, besides 1 */
     struct pair_cipher_context *pending;
     struct pair_cipher_context *cipher;
     const char *error;
@@ -46,8 +47,15 @@ const char *telik_hk_error(const telik_hk_t *hk) {
 
 int telik_hk_pair_setup(telik_hk_t *hk, const uint8_t *in, size_t in_len, uint8_t **out, size_t *out_len) {
     struct pair_result *result = NULL;
+    int state = pair_state_get(PAIR_SERVER_HOMEKIT, &hk->error, in, in_len);
+    /* pair_ap does not check the order. A message 5 without a message 3 has no SRP key and stops the app. */
+    if (state != 1 && (!hk->setup || state != hk->next_state)) {
+        hk->error = "pairing message out of order";
+        return -1;
+    }
+    hk->next_state = 0;
     /* Step 1 starts a new pairing. A sender can retry on the same connection. */
-    if (hk->setup && pair_state_get(PAIR_SERVER_HOMEKIT, &hk->error, in, in_len) == 1) {
+    if (hk->setup && state == 1) {
         pair_setup_free(hk->setup);
         hk->setup = NULL;
     }
@@ -63,6 +71,7 @@ int telik_hk_pair_setup(telik_hk_t *hk, const uint8_t *in, size_t in_len, uint8_
         hk->error = pair_setup_errmsg(hk->setup);
         return -1;
     }
+    if (state == 1) hk->next_state = 3;
     if (pair_setup_result(NULL, &result, hk->setup) == 0 && result->shared_secret_len > 0) {
         if (hk->pending) pair_cipher_free(hk->pending);
         hk->pending = pair_cipher_new(PAIR_SERVER_HOMEKIT, PAIR_CHANNEL_CONTROL, result->shared_secret,

@@ -81,10 +81,22 @@ class OAuthServer(
         if (redirects.isEmpty() || !redirects.all(::allowedRedirect)) {
             return 400 to err("invalid_redirect_uri", "only the Claude callback or a loopback address")
         }
+        if (redirects.size > MAX_REDIRECTS || redirects.any { it.length > MAX_REDIRECT_LENGTH }) {
+            return 400 to err("invalid_redirect_uri", "too many or too long addresses")
+        }
+        // Registration needs no login, so a new client may push out only a client that has no access.
+        if (clients.size >= MAX_CLIENTS) {
+            expire()
+            val used = (access.values + refresh.values).mapTo(HashSet()) { it.clientId }
+            codes.values.mapTo(used) { it.clientId }
+            requests.values.mapTo(used) { it.first.id }
+            val free = clients.keys.firstOrNull { it !in used }
+                ?: return 503 to err("temporarily_unavailable", "too many connected clients")
+            clients.remove(free)
+        }
         val name = req.optString("client_name", "MCP client").take(60).ifBlank { "MCP client" }
         val client = Client(token(16), name, redirects, clock())
         clients[client.id] = client
-        while (clients.size > MAX_CLIENTS) clients.remove(clients.keys.first())
         save()
         return 201 to JSONObject()
             .put("client_id", client.id)
@@ -111,7 +123,7 @@ class OAuthServer(
         if (challenge.isNullOrEmpty() || q["code_challenge_method"] != "S256") return fail("invalid_request", "PKCE S256 is required")
         q["resource"]?.let { if (it.trimEnd('/') != "$base${McpHttp.PATH}" && it.trimEnd('/') != base) return fail("invalid_target", "unknown resource") }
         expire()
-        if (pending.size >= MAX_PENDING) return fail("temporarily_unavailable", "too many requests wait on the TV")
+        if (pending.values.count { it.result == null && clock() <= it.until } >= MAX_PENDING) return fail("temporarily_unavailable", "too many requests wait on the TV")
         val p = Pending(token(12), (random.nextInt(9000) + 1000).toString(), client.name, clock() + CONFIRM_MS)
         pending[p.id] = p
         requests[p.id] = Triple(client, redirect, challenge to state)
@@ -253,6 +265,8 @@ class OAuthServer(
         const val REFRESH_MS = 90L * 24 * 60 * 60 * 1000
         const val MAX_CLIENTS = 20
         const val MAX_PENDING = 3
+        private const val MAX_REDIRECTS = 10
+        private const val MAX_REDIRECT_LENGTH = 2048
         private val CLAUDE = setOf("https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback")
 
         /** FR-005: the Claude callback, or a loopback address for a local client such as Claude Code. */

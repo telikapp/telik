@@ -117,7 +117,10 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             HomeScreen(
                 state = state,
-                onFirstFrame = guard::onFirstFrame,
+                onFirstFrame = {
+                    guard.onFirstFrame()
+                    lifecycleScope.launch { delay(CrashGuard.STABLE_MS); guard.onStable() }
+                },
                 onLaunch = ::launchApp,
                 onWatchNext = ::openWatchNext,
                 onTelik = { openTelikPage(MainActivity.PAGE_SETTINGS) },
@@ -267,11 +270,12 @@ class LauncherActivity : ComponentActivity() {
         open(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, page))
 
     override fun onDestroy() {
-        if (::guard.isInitialized) guard.onEnd()
+        if (::guard.isInitialized) guard.onStable()
         super.onDestroy()
     }
 
     override fun onStop() {
+        if (::guard.isInitialized) guard.onStable()
         if (::telik.isInitialized) telik.unbind()
         if (::nowPlaying.isInitialized) nowPlaying.stop()
         AirPodsScanner.stop()
@@ -311,10 +315,12 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    // Home pressed while Home is open: leave edit mode and go back to the first tile.
+    // Home pressed while Home is open: close the menus and go back to the first tile.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) state = state.copy(homeTick = state.homeTick + 1)
+        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
+        if (state.notificationsOpen) NotificationStore.markRead(System.currentTimeMillis())
+        state = state.closeOverlays().let { it.copy(homeTick = it.homeTick + 1) }
     }
 
     private fun fullOrder() = TileLayout.arrange(apps, layout, includeHidden = true).map { it.packageName }

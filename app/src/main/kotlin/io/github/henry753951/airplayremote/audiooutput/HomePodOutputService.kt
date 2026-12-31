@@ -102,6 +102,9 @@ class HomePodOutputService : Service() {
             } else stopSelf()
             START -> if (sender == null) {
                 try {
+                    val consent = intent.getParcelableExtra<Intent>("consent")
+                    // First: Android stops the app when a foreground service ends without its notification.
+                    showNotification(consent != null)
                     require(hasLocalNetwork())
                     val device = AirplayDevice(
                         intent.getStringExtra("name") ?: "HomePod",
@@ -110,12 +113,10 @@ class HomePodOutputService : Service() {
                     )
                     // Sending captured output back into our own receiver would create feedback.
                     require(NetworkInterface.getByInetAddress(InetAddress.getByName(device.host)) == null)
-                    val consent = intent.getParcelableExtra<Intent>("consent")
                     if (consent != null) {
                         require(Build.VERSION.SDK_INT >= 29)
                         require(ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                     }
-                    showNotification(consent != null)
                     mutableState.value = SpeakerOutputState(active = true, target = device.name, tone = consent == null)
                     if (consent != null) {
                         val token = requireNotNull(getSystemService(MediaProjectionManager::class.java)

@@ -52,6 +52,7 @@ class AerialDream : DreamService() {
     private lateinit var battery: TextView
     private var queue: List<Aerial> = emptyList()
     private var index = 0
+    private var failures = 0
     /** 006 US5: photos of the shared album, shown in breaks between the videos. */
     private lateinit var photo: ImageView
     private var photos: List<String> = emptyList()
@@ -143,13 +144,13 @@ class AerialDream : DreamService() {
                 addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         when (state) {
-                            Player.STATE_READY -> fadeIn()
+                            Player.STATE_READY -> { failures = 0; fadeIn() }
                             Player.STATE_ENDED -> next()
                         }
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         Log.w(TAG, "video failed: ${error.errorCodeName}")
-                        next()
+                        cover.postDelayed({ if (player != null) next() }, AerialRetry.delayMs(failures++))
                     }
                 })
             }

@@ -133,7 +133,12 @@ pub struct CompanionSession {
     timeout_deadline: Arc<Mutex<Option<tokio::time::Instant>>>,
 }
 
+/// A client that does not pair or verify in this time is closed. The user needs time to type the PIN.
+const UNVERIFIED_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
 impl CompanionSession {
+    #[expect(clippy::too_many_arguments, reason = "called in one place")]
     pub fn new(
         writer: SharedWriter,
         delegate: Arc<dyn AtvDelegate>,
@@ -196,12 +201,18 @@ impl CompanionSession {
             conn_id,
             peer_ip,
             device_id: None,
-            timeout_deadline: Arc::new(Mutex::new(None)),
+            timeout_deadline: Arc::new(Mutex::new(Some(
+                tokio::time::Instant::now() + UNVERIFIED_TIMEOUT,
+            ))),
         }
     }
 
     pub fn is_established(&self) -> bool {
         self.session_established.load(Ordering::SeqCst)
+    }
+
+    pub fn is_verified(&self) -> bool {
+        self.verified
     }
 
     pub fn timeout_deadline(&self) -> Arc<Mutex<Option<tokio::time::Instant>>> {
@@ -214,8 +225,14 @@ impl CompanionSession {
 
     async fn write_raw(&self, bytes: &[u8]) -> Result<()> {
         let mut writer = self.writer.lock().await;
-        writer.write_all(bytes).await?;
-        writer.flush().await?;
+        let write = async {
+            writer.write_all(bytes).await?;
+            writer.flush().await
+        };
+        // A phone that stops reading must not stop its session forever.
+        tokio::time::timeout(WRITE_TIMEOUT, write)
+            .await
+            .map_err(|_| Error::Protocol("the peer does not read".into()))??;
         Ok(())
     }
 
@@ -508,6 +525,7 @@ impl CompanionSession {
             &format!("{{\"step\":\"pair_setup_m3\",\"verified\":{proof_ok}}}"),
         );
         self.setup_proven = proof_ok;
+        self.pairings.lock().await.finish_proof(proof_ok);
         let tlv_data = if proof_ok {
             tlv::write(&[
                 (tags::SEQ_NO, &[0x04]),
@@ -628,6 +646,9 @@ impl CompanionSession {
         pairing_data: &std::collections::BTreeMap<u8, Vec<u8>>,
     ) -> Result<()> {
         self.verified = false;
+        // A new key for each attempt: a repeated M1 and M3 must not give the same session keys again.
+        self.verify_private = StaticSecret::from(rand::random::<[u8; 32]>());
+        self.verify_pub = X25519PublicKey::from(&self.verify_private);
         let server_pub = self.verify_pub.to_bytes();
         let client_pub_bytes = pairing_data
             .get(&tags::PUBLIC_KEY)
@@ -1024,8 +1045,11 @@ impl CompanionSession {
                 info!("<< _systemInfo: replied and refreshed power state (session_id={session_id}, renewed={is_renewed})");
                 self.send_power_state(None).await?;
 
-                let timeout = sessionless_timeout(xid, model);
-                *self.timeout_deadline.lock().await = Some(tokio::time::Instant::now() + timeout);
+                if !self.is_established() {
+                    let timeout = sessionless_timeout(xid, model);
+                    *self.timeout_deadline.lock().await =
+                        Some(tokio::time::Instant::now() + timeout);
+                }
             }
             _ => {
                 if let Some(id) = &identifier {
@@ -1321,7 +1345,7 @@ impl Drop for CompanionSession {
 /// fast, because the device opens its real connection only after the probe closes. The watch
 /// sends probes too, but its real session can start up to 1.7 s late, so it gets 3 s.
 pub(crate) fn sessionless_timeout(xid: Option<u64>, model: &str) -> std::time::Duration {
-    let background = xid.map_or(false, |x| (x & 0x8000_0000) != 0);
+    let background = xid.is_some_and(|x| (x & 0x8000_0000) != 0);
     let millis = match (background, model.starts_with("Watch")) {
         (true, true) => 3_000,
         (true, false) => 1_000,
@@ -1588,5 +1612,49 @@ mod auth_tests {
                 assert!(buttons.0.lock().unwrap().is_empty());
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_repeated_verify_start_gets_a_new_key() {
+        let (mut session, _client, _) = session().await;
+        let public = X25519PublicKey::from(&StaticSecret::from([9; 32]));
+        let m1 = std::collections::BTreeMap::from([(tags::PUBLIC_KEY, public.as_bytes().to_vec())]);
+        session.pair_verify_m1(&m1).await.unwrap();
+        let first = session.verify_pub.to_bytes();
+        session.pair_verify_m1(&m1).await.unwrap();
+        assert_ne!(first, session.verify_pub.to_bytes());
+    }
+
+    #[tokio::test]
+    async fn a_silent_client_has_a_deadline_and_an_established_session_has_none() {
+        let (mut session, _client, _) = session().await;
+        assert!(session.timeout_deadline.lock().await.is_some());
+
+        *session.timeout_deadline.lock().await = None;
+        session.session_established.store(true, Ordering::SeqCst);
+        session.cipher = Some(CompanionCipher::new(&[1; 32], &[2; 32], 12).unwrap());
+        let info = Value::dict(vec![
+            Value::kv("_i", Value::str("_systemInfo")),
+            Value::kv("_x", Value::Int(1)),
+            Value::kv("_c", Value::dict(vec![Value::kv("_pubID", Value::str("phone"))])),
+        ]);
+        session.handle_control(&info).await.unwrap();
+        assert!(session.timeout_deadline.lock().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_wrong_pin_counts_and_does_not_prove_the_setup() {
+        let (mut session, _client, _) = session().await;
+        for _ in 0..5 {
+            session.setup_proven = false;
+            session.srp = SrpServer::new(1234, &[3; 32]);
+            let m3 = std::collections::BTreeMap::from([
+                (tags::PUBLIC_KEY, vec![5u8; 384]),
+                (tags::PROOF, vec![0u8; 64]),
+            ]);
+            assert!(session.pair_setup_m3(&m3).await.is_err());
+            assert!(!session.setup_proven);
+        }
+        assert!(session.pair_setup_m1().await.is_err(), "the pairing is locked");
     }
 }

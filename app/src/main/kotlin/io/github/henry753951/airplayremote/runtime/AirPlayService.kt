@@ -24,6 +24,8 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
+import io.github.henry753951.airplayremote.platform.ForegroundStart
+import io.github.henry753951.airplayremote.platform.LogText
 import android.view.Surface
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -165,13 +167,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private val _playing = MutableStateFlow(true)
     val playing = _playing.asStateFlow()
 
-    @Volatile private var _progressBaseMs = 0L
-    @Volatile private var _progressBaseTime = 0L
+    private val playbackClock = PlaybackClock(SystemClock::elapsedRealtime)
 
     fun currentPositionMs(): Long {
-        if (_progressBaseTime == 0L || !_playing.value) return _positionMs.value
-        val elapsed = SystemClock.elapsedRealtime() - _progressBaseTime
-        return (_progressBaseMs + elapsed).coerceIn(0, _durationMs.value)
+        return playbackClock.position(_durationMs.value)
     }
 
     var dacpController: DacpController? = null
@@ -396,7 +395,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             return
         }
         if (ensureServiceStarted) {
-            ContextCompat.startForegroundService(this, Intent(this, AirPlayService::class.java))
+            ForegroundStart.request(this, Intent(this, AirPlayService::class.java))
         }
         promoteToForeground()
         val effectiveName = prefs[Prefs.SERVER_NAME].ifBlank { Prefs.SERVER_NAME.def }
@@ -485,8 +484,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             add(MdnsService(resolvedName, "_airplay._tcp", port, airplayTxt))
         }
         if (prefs[Prefs.USB_ONLY]) {
-            usbAdvertiser = UsbMdnsAdvertiser(services) { iface, addr ->
-                log(if (iface == null) "USB link down" else "USB link up on $iface (${addr?.hostAddress})")
+            usbAdvertiser = UsbMdnsAdvertiser(services) { iface, _ ->
+                log(if (iface == null) "USB link down" else "USB link up on $iface")
             }.apply { start() }
         } else {
             nsdManager?.register(services)
@@ -494,7 +493,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
         _serverState.value = ServerState.RUNNING
         if (ensureServiceStarted) {
-            ContextCompat.startForegroundService(this, Intent(this, AirPlayService::class.java))
+            ForegroundStart.request(this, Intent(this, AirPlayService::class.java))
         }
         promoteToForeground()
         log("Server started on port $port")
@@ -594,6 +593,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _videoPollSuppressed = false
         _coverArtBytes = null
         _trackInfo.value = TrackInfo()
+        playbackClock.reset()
         _positionMs.value = 0
         _durationMs.value = 0
         _serverState.value = ServerState.STOPPED
@@ -707,7 +707,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         showSession()
         // claim media-button routing for keys that arrive as media-session events
         mediaSession?.isActive = true
-        log("AirPlay Video play: $location @ ${startPositionSeconds}s")
+        log(LogText.video(location, startPositionSeconds))
     }
 
     override fun onVideoScrub(positionSeconds: Float) {
@@ -860,6 +860,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _videoPollSuppressed = false
             _coverArtBytes = null
             _trackInfo.value = TrackInfo()
+            playbackClock.reset()
             _positionMs.value = 0
             _durationMs.value = 0
             dacpController?.reset()
@@ -891,7 +892,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         if (info.durationMs > 0) _durationMs.value = info.durationMs
         _updateMediaMetadata()
         _refreshDacpPlayer()
-        log("Track: ${info.artist} - ${info.title}")
+        log(LogText.track(info.title, info.artist, info.durationMs))
     }
 
     override fun onCoverArt(data: ByteArray) {
@@ -910,8 +911,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         if (durMs <= 0) return
         _positionMs.value = posMs
         _durationMs.value = durMs
-        _progressBaseMs = posMs
-        _progressBaseTime = SystemClock.elapsedRealtime()
+        playbackClock.progress(posMs)
         _playing.value = true
         _updatePlaybackState()
         _refreshDacpPlayer()
@@ -948,6 +948,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             mediaSession?.isActive = false
             _coverArtBytes = null
             _trackInfo.value = TrackInfo()
+            playbackClock.reset()
             _positionMs.value = 0
             _durationMs.value = 0
             _updateMediaNotification()
@@ -974,17 +975,9 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun _setPlaying(playing: Boolean) {
+        _positionMs.value = playbackClock.setPlaying(playing, _durationMs.value)
         _playing.value = playing
         _refreshDacpPlayer()
-        if (playing) {
-            // resume extrapolation from current position
-            _progressBaseMs = _positionMs.value
-            _progressBaseTime = SystemClock.elapsedRealtime()
-        } else {
-            // freeze position
-            _positionMs.value = currentPositionMs()
-            _progressBaseTime = 0
-        }
         _updatePlaybackState()
     }
 
@@ -1078,13 +1071,18 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun promoteToForeground() {
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            _buildMediaNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        )
-        foregroundStarted = true
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                _buildMediaNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            )
+            foregroundStarted = true
+        } catch (e: IllegalStateException) {
+            // The system does not allow it from the background, for example after it restarted the service.
+            log("Foreground start refused: ${e.javaClass.simpleName}")
+        }
         updatePowerPolicy()
     }
 

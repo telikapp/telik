@@ -448,7 +448,7 @@ object Bplist {
                     val n = 1 shl lo
                     val bits = readBE(pos, n)
                     pos += n
-                    if (n == 8) PValue.IntV(bits) else PValue.IntV(bits)
+                    PValue.IntV(bits)
                 }
                 0x40 -> {
                     val cnt = readCount()

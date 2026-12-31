@@ -75,7 +75,7 @@ impl SrpServer {
         let k = sha512_int(&[int_to_bytes(&n), pad(&g, &n)].concat());
 
         // x = H(s | H(I | ":" | P)), I = "Pair-Setup", P = decimal PIN
-        let inner = Sha512::digest(format!("Pair-Setup:{pin}").as_bytes());
+        let inner = Sha512::digest(format!("Pair-Setup:{pin:04}").as_bytes());
         let x = sha512_int(&[salt, &inner].concat());
 
         // v = g^x % N

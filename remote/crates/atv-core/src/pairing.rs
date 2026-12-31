@@ -12,6 +12,15 @@ pub struct PairingStore {
     path: Option<PathBuf>,
     keys: HashMap<Vec<u8>, [u8; 32]>,
     attempts: Vec<Instant>,
+    failed_proofs: u32,
+    locked_until: Option<Instant>,
+}
+
+/// The first wrong PINs are typing errors. After them, each wrong PIN doubles the wait, up to 1 hour.
+/// Without it, a program tries all 9000 PINs in 30 hours.
+fn lock_time(failed_proofs: u32) -> Option<Duration> {
+    let doubled = failed_proofs.checked_sub(5)?.min(6);
+    Some(Duration::from_secs((60 << doubled).min(3600)))
 }
 
 impl PairingStore {
@@ -42,11 +51,16 @@ impl PairingStore {
             path,
             keys,
             attempts: Vec::new(),
+            failed_proofs: 0,
+            locked_until: None,
         })
     }
 
     pub fn begin_setup(&mut self) -> Result<()> {
         let now = Instant::now();
+        if self.locked_until.is_some_and(|until| now < until) {
+            return Err(Error::Protocol("too many wrong PINs; retry later".into()));
+        }
         self.attempts
             .retain(|t| now.duration_since(*t) < Duration::from_secs(60));
         if self.attempts.len() >= 5 {
@@ -56,6 +70,12 @@ impl PairingStore {
         }
         self.attempts.push(now);
         Ok(())
+    }
+
+    /// Records the result of a PIN check.
+    pub fn finish_proof(&mut self, ok: bool) {
+        self.failed_proofs = if ok { 0 } else { self.failed_proofs.saturating_add(1) };
+        self.locked_until = lock_time(self.failed_proofs).map(|wait| Instant::now() + wait);
     }
 
     pub fn key(&self, id: &[u8]) -> Option<[u8; 32]> {
@@ -149,6 +169,21 @@ mod tests {
         fs::write(&path, "corrupt").unwrap();
         assert!(PairingStore::load(Some(path.clone())).is_err());
         fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn wrong_pins_lock_the_pairing_for_longer_each_time() {
+        assert_eq!(lock_time(4), None);
+        let waits: Vec<u64> = (5..=12).map(|n| lock_time(n).unwrap().as_secs()).collect();
+        assert_eq!(waits, [60, 120, 240, 480, 960, 1920, 3600, 3600]);
+        assert_eq!(lock_time(u32::MAX).unwrap().as_secs(), 3600);
+
+        let mut store = PairingStore::load(None).unwrap();
+        for _ in 0..5 {
+            store.finish_proof(false);
+        }
+        assert!(store.begin_setup().is_err());
+        store.finish_proof(true);
+        assert!(store.begin_setup().is_ok());
     }
     #[test]
     fn pairing_attempts_are_limited_across_connections() {

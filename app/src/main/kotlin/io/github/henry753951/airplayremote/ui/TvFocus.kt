@@ -38,7 +38,7 @@ suspend fun FocusRequester.requestFocusUntilLanded(
     isFocused: (() -> Boolean)? = null,
 ): Boolean {
     repeat(attempts) {
-        val requested = runCatching { requestFocus() }.isSuccess
+        val requested = runCatching { requestFocus() }.getOrDefault(false)
         if (isFocused?.invoke() ?: requested) return true
         withFrameNanos { }
         if (isFocused?.invoke() == true) return true

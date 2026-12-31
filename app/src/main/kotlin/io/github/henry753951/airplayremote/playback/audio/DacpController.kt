@@ -70,7 +70,7 @@ class DacpController(ctx: Context) {
                 override fun onServiceResolved(si: NsdServiceInfo) {
                     host = si.host.hostAddress ?: return
                     port = si.port
-                    Log.i(TAG, "DACP resolved: $host:$port")
+                    Log.i(TAG, "DACP resolved")
                 }
             })
         } catch (e: Exception) {
@@ -87,11 +87,12 @@ class DacpController(ctx: Context) {
         try {
             exec.execute {
                 try {
-                    val url = "http://$host:$port$path"
+                    val address = authority(host, port)
+                    val url = "http://$address$path"
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.requestMethod = "GET"
                     conn.setRequestProperty("Active-Remote", activeRemote)
-                    conn.setRequestProperty("Host", "$host:$port")
+                    conn.setRequestProperty("Host", address)
                     conn.connectTimeout = 2000
                     conn.readTimeout = 2000
                     val code = conn.responseCode
@@ -116,5 +117,8 @@ class DacpController(ctx: Context) {
 
     companion object {
         private const val TAG = "DacpController"
+
+        /** An IPv6 address needs brackets in a URL. */
+        fun authority(host: String, port: Int) = if (':' in host) "[$host]:$port" else "$host:$port"
     }
 }

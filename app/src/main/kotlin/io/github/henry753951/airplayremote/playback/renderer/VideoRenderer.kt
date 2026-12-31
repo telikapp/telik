@@ -263,8 +263,11 @@ class VideoRenderer(ctx: Context) {
         codec?.let {
             try {
                 it.stop()
-                it.release()
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            } finally {
+                // A codec in the error state throws in stop(). Without the release the TV loses a decoder.
+                runCatching { it.release() }
+            }
         }
         codec = null
     }

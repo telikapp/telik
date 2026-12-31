@@ -1,0 +1,13 @@
+diff --git a/pair.c b/pair.c
+index 0fddbd3..0381eb4 100644
+--- a/pair.c
++++ b/pair.c
+@@ -123,6 +123,8 @@ hash_final(enum hash_alg alg, HashCTX *c, unsigned char *md)
+ #if CONFIG_OPENSSL
+   unsigned int md_len;
+   int ret = EVP_DigestFinal(c->evp, md, &md_len);
++  EVP_MD_CTX_free(c->evp);
++  c->evp = NULL;
+   if (ret != 1)
+     return -1;
+ 

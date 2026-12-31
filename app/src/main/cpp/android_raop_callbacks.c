@@ -15,11 +15,20 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
+/* A native thread that attached itself must detach before its end, else the VM keeps it or stops the app. */
+static pthread_key_t _detach_key;
+static pthread_once_t _detach_once = PTHREAD_ONCE_INIT;
+
+static void _detach(void *jvm) { (*(JavaVM *)jvm)->DetachCurrentThread((JavaVM *)jvm); }
+static void _make_detach_key(void) { pthread_key_create(&_detach_key, _detach); }
+
 static JNIEnv *_get_env(android_callback_ctx_t *ctx) {
     JNIEnv *env = NULL;
     int status = (*ctx->jvm)->GetEnv(ctx->jvm, (void **)&env, JNI_VERSION_1_6);
     if (status == JNI_EDETACHED) {
-        (*ctx->jvm)->AttachCurrentThread(ctx->jvm, &env, NULL);
+        if ((*ctx->jvm)->AttachCurrentThread(ctx->jvm, &env, NULL) != JNI_OK) return NULL;
+        pthread_once(&_detach_once, _make_detach_key);
+        pthread_setspecific(_detach_key, ctx->jvm);
     }
     /* Clear any pending exception from a previous callback on this thread,
        otherwise JNI calls like NewByteArray will fatally abort. */
@@ -41,6 +50,7 @@ void android_callbacks_init(android_callback_ctx_t *ctx, JNIEnv *env, jobject ca
     pthread_mutex_init(&ctx->playback_info_lock, NULL);
     pthread_cond_init(&ctx->play_ready_cond, NULL);
     ctx->play_ready = 0;
+    ctx->stopping = 0;
     ctx->playback_position = 0.0;
     /* -1.0 is the video finished sentinel, reserved for _video_stop */
     ctx->playback_duration = 0.0;
@@ -98,6 +108,13 @@ void android_callbacks_update_playback_info(android_callback_ctx_t *ctx, double 
     pthread_mutex_unlock(&ctx->playback_info_lock);
 }
 
+void android_callbacks_cancel_wait(android_callback_ctx_t *ctx) {
+    pthread_mutex_lock(&ctx->playback_info_lock);
+    ctx->stopping = 1;
+    pthread_cond_broadcast(&ctx->play_ready_cond);
+    pthread_mutex_unlock(&ctx->playback_info_lock);
+}
+
 /* --- RAOP callback implementations --- */
 
 static void _audio_process(void *cls, raop_ntp_t *ntp, audio_decode_struct *data) {
@@ -118,6 +135,7 @@ static void _video_process(void *cls, raop_ntp_t *ntp, video_decode_struct *data
     }
 
     jbyteArray arr = (*env)->NewByteArray(env, data->data_len);
+    if (!arr) return; /* no memory: _get_env clears the error on the next call */
     (*env)->SetByteArrayRegion(env, arr, 0, data->data_len, (jbyte *)data->data);
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_video_data,
                            arr, (jlong)data->ntp_time_local, (jboolean)data->is_h265);
@@ -224,6 +242,7 @@ static void _audio_set_metadata(void *cls, const void *buf, int len) {
     JNIEnv *env = _get_env(ctx);
     if (!env || !buf || len <= 0) return;
     jbyteArray arr = (*env)->NewByteArray(env, len);
+    if (!arr) return;
     (*env)->SetByteArrayRegion(env, arr, 0, len, (jbyte *)buf);
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_metadata, arr);
     (*env)->DeleteLocalRef(env, arr);
@@ -234,6 +253,7 @@ static void _audio_set_coverart(void *cls, const void *buf, int len) {
     JNIEnv *env = _get_env(ctx);
     if (!env || !buf || len <= 0) return;
     jbyteArray arr = (*env)->NewByteArray(env, len);
+    if (!arr) return;
     (*env)->SetByteArrayRegion(env, arr, 0, len, (jbyte *)buf);
     (*env)->CallVoidMethod(env, ctx->callback_obj, ctx->on_coverart, arr);
     (*env)->DeleteLocalRef(env, arr);
@@ -269,7 +289,8 @@ static void _mirror_video_running(void *cls, bool running) {
 
 static void _video_play(void *cls, const char *location, const float start_position) {
     android_callback_ctx_t *ctx = (android_callback_ctx_t *)cls;
-    LOGI("video_play: %s @ %.2fs", location ? location : "(null)", start_position);
+    /* The address can have a token of the user, so it stays out of the log. */
+    LOGI("video_play @ %.2fs", start_position);
     pthread_mutex_lock(&ctx->playback_info_lock);
     ctx->play_ready = 0;
     pthread_mutex_unlock(&ctx->playback_info_lock);
@@ -289,7 +310,7 @@ static void _video_wait_ready(void *cls) {
     clock_gettime(CLOCK_REALTIME, &ts);
     ts.tv_sec += 10; // hold for max 10s
     pthread_mutex_lock(&ctx->playback_info_lock);
-    while (!ctx->play_ready) {
+    while (!ctx->play_ready && !ctx->stopping) {
         if (pthread_cond_timedwait(&ctx->play_ready_cond, &ctx->playback_info_lock, &ts) == ETIMEDOUT) break;
     }
     pthread_mutex_unlock(&ctx->playback_info_lock);

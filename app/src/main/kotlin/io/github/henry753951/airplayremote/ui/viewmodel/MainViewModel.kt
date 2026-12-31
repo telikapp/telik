@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import io.github.henry753951.airplayremote.platform.LogBuffer
 import java.io.File
 import kotlin.math.abs
 import java.text.SimpleDateFormat
@@ -79,7 +80,7 @@ data class DebugInfo(
 class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-    private val logFile = File(app.filesDir, "airplay_logs.txt")
+    private val logBuffer = LogBuffer(File(app.filesDir, "airplay_logs.txt"))
     private var service: AirPlayService? = null
     val dacpPlayer: Player? get() = service?.dacpPlayer
 
@@ -193,40 +194,27 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     // logs
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
-    private val _logLock = Any()
-    private val _logList = mutableListOf<String>()
     private val _dateFmt = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue() = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     }
 
     init {
-        loadPersistedLogs()
+        _logs.value = logBuffer.load()
     }
 
     fun addLog(msg: String) {
-        val line = "${_dateFmt.get()!!.format(Date())} $msg"
-        val snapshot: List<String>
-        synchronized(_logLock) {
-            _logList.add(line)
-            while (_logList.size > 9999) _logList.removeAt(0)
-            persistLogsLocked()
-            snapshot = _logList.toList()
-        }
-        _logs.value = snapshot
+        _logs.value = logBuffer.add("${_dateFmt.get()!!.format(Date())} $msg")
     }
 
     fun clearLogs() {
-        synchronized(_logLock) {
-            _logList.clear()
-            runCatching { logFile.delete() }
-        }
+        logBuffer.clear()
         _logs.value = emptyList()
     }
 
     fun exportLogs() {
         val ctx = getApplication<Application>()
         val file = File(ctx.cacheDir, "airplay_logs.txt")
-        file.writeText(_logList.joinToString("\n"))
+        file.writeText(logBuffer.text())
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -235,25 +223,6 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
         }
         val chooserTitle = ctx.getString(io.github.henry753951.airplayremote.R.string.export_logs_chooser_title)
         ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    private fun loadPersistedLogs() {
-        val snapshot: List<String>
-        synchronized(_logLock) {
-            val restored = runCatching {
-                if (logFile.exists()) logFile.readLines().takeLast(9999) else emptyList()
-            }.getOrDefault(emptyList())
-            _logList.clear()
-            _logList.addAll(restored)
-            snapshot = _logList.toList()
-        }
-        _logs.value = snapshot
-    }
-
-    private fun persistLogsLocked() {
-        runCatching {
-            logFile.writeText(_logList.joinToString("\n"))
-        }
     }
 
     // service binding

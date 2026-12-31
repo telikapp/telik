@@ -267,12 +267,69 @@ fn pack_inner(data: &Value, objects: &mut Vec<Vec<u8>>) -> Vec<u8> {
 /// Unpack OPACK data, returning the value and the remaining bytes,
 /// byte-identical to `fake_atv.opack_unpack`.
 pub fn unpack(data: &[u8]) -> Result<(Value, &[u8]), OpackError> {
-    let mut objects: Vec<Value> = Vec::new();
-    unpack_inner(data, &mut objects)
+    unpack_inner(data, &mut Objects::default(), 0)
 }
 
-fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, &'a [u8]), OpackError> {
+/// Limits for data of the peer (spec 033 US1). Real Companion frames stay far below them.
+const MAX_DEPTH: usize = 32;
+const MAX_OBJECTS: usize = 4096;
+const MAX_REFERENCED_BYTES: usize = 4 * 1024 * 1024;
+
+/// The table of values that a later reference marker can repeat.
+#[derive(Default)]
+struct Objects {
+    values: Vec<Value>,
+    referenced_bytes: usize,
+}
+
+impl Objects {
+    fn remember(&mut self, value: &Value) -> Result<(), OpackError> {
+        if self.values.contains(value) {
+            return Ok(());
+        }
+        if self.values.len() >= MAX_OBJECTS {
+            return Err(OpackError("too many objects".into()));
+        }
+        self.values.push(value.clone());
+        Ok(())
+    }
+
+    /// Each reference copies its value, so a small frame could ask for a large memory.
+    fn reference(&mut self, index: usize) -> Result<Value, OpackError> {
+        let value = self
+            .values
+            .get(index)
+            .ok_or_else(|| OpackError("object reference out of range".into()))?;
+        self.referenced_bytes += match value {
+            Value::Str(s) => s.len(),
+            Value::Bytes(b) => b.len(),
+            _ => 0,
+        };
+        if self.referenced_bytes > MAX_REFERENCED_BYTES {
+            return Err(OpackError("references use too much memory".into()));
+        }
+        Ok(value.clone())
+    }
+}
+
+/// A little-endian length of 1 to 8 bytes. On the 32-bit TV, a larger value is an error.
+fn le_length(bytes: &[u8]) -> Result<usize, OpackError> {
+    let value = bytes
+        .iter()
+        .rev()
+        .fold(0u64, |acc, byte| (acc << 8) | u64::from(*byte));
+    usize::try_from(value).map_err(|_| OpackError("length out of range".into()))
+}
+
+fn unpack_inner<'a>(
+    data: &'a [u8],
+    objects: &mut Objects,
+    depth: usize,
+) -> Result<(Value, &'a [u8]), OpackError> {
     let err = |msg: &str| OpackError(msg.to_string());
+    if depth > MAX_DEPTH {
+        return Err(err("nested too deep"));
+    }
     if data.is_empty() {
         return Err(err("empty input"));
     }
@@ -356,18 +413,14 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
             if data.len() < 1 + size_len {
                 return Err(err("truncated string length"));
             }
-            let mut size: usize = 0;
-            for (i, b) in data[1..1 + size_len].iter().enumerate() {
-                size |= (*b as usize) << (8 * i);
-            }
-            let start = 1 + size_len;
-            if data.len() < start + size {
-                return Err(err("truncated string body"));
-            }
-            let s = std::str::from_utf8(&data[start..start + size])
+            let size = le_length(&data[1..1 + size_len])?;
+            let (body, rest) = data[1 + size_len..]
+                .split_at_checked(size)
+                .ok_or_else(|| err("truncated string body"))?;
+            let s = std::str::from_utf8(body)
                 .map_err(|_| err("invalid utf-8 string"))?
                 .to_string();
-            (Value::Str(s), &data[start + size..])
+            (Value::Str(s), rest)
         }
         0x70..=0x90 => {
             let size = (marker - 0x70) as usize;
@@ -381,18 +434,11 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
             if data.len() < 1 + size_len {
                 return Err(err("truncated bytes length"));
             }
-            let mut size: usize = 0;
-            for (i, b) in data[1..1 + size_len].iter().enumerate() {
-                size |= (*b as usize) << (8 * i);
-            }
-            let start = 1 + size_len;
-            if data.len() < start + size {
-                return Err(err("truncated bytes body"));
-            }
-            (
-                Value::Bytes(data[start..start + size].to_vec()),
-                &data[start + size..],
-            )
+            let size = le_length(&data[1..1 + size_len])?;
+            let (body, rest) = data[1 + size_len..]
+                .split_at_checked(size)
+                .ok_or_else(|| err("truncated bytes body"))?;
+            (Value::Bytes(body.to_vec()), rest)
         }
         m if (m & 0xF0) == 0xD0 => {
             let count = (m & 0xF) as usize;
@@ -406,14 +452,14 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
                     if ptr[0] == 0x03 {
                         break;
                     }
-                    let (item, rest) = unpack_inner(ptr, objects)?;
+                    let (item, rest) = unpack_inner(ptr, objects, depth + 1)?;
                     output.push(item);
                     ptr = rest;
                 }
                 ptr = &ptr[1..];
             } else {
                 for _ in 0..count {
-                    let (item, rest) = unpack_inner(ptr, objects)?;
+                    let (item, rest) = unpack_inner(ptr, objects, depth + 1)?;
                     output.push(item);
                     ptr = rest;
                 }
@@ -433,16 +479,16 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
                     if ptr[0] == 0x03 {
                         break;
                     }
-                    let (key, rest) = unpack_inner(ptr, objects)?;
-                    let (val, rest) = unpack_inner(rest, objects)?;
+                    let (key, rest) = unpack_inner(ptr, objects, depth + 1)?;
+                    let (val, rest) = unpack_inner(rest, objects, depth + 1)?;
                     output.push((key, val));
                     ptr = rest;
                 }
                 ptr = &ptr[1..];
             } else {
                 for _ in 0..count {
-                    let (key, rest) = unpack_inner(ptr, objects)?;
-                    let (val, rest) = unpack_inner(rest, objects)?;
+                    let (key, rest) = unpack_inner(ptr, objects, depth + 1)?;
+                    let (val, rest) = unpack_inner(rest, objects, depth + 1)?;
                     output.push((key, val));
                     ptr = rest;
                 }
@@ -452,10 +498,7 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
         }
         0xA0..=0xC0 => {
             let index = (marker - 0xA0) as usize;
-            let value = objects
-                .get(index)
-                .ok_or_else(|| err("object reference out of range"))?
-                .clone();
+            let value = objects.reference(index)?;
             add_ref = false;
             (value, &data[1..])
         }
@@ -464,22 +507,15 @@ fn unpack_inner<'a>(data: &'a [u8], objects: &mut Vec<Value>) -> Result<(Value, 
             if data.len() < 1 + size_len {
                 return Err(err("truncated object reference"));
             }
-            let mut index: usize = 0;
-            for (i, b) in data[1..1 + size_len].iter().enumerate() {
-                index |= (*b as usize) << (8 * i);
-            }
-            let value = objects
-                .get(index)
-                .ok_or_else(|| err("object reference out of range"))?
-                .clone();
+            let value = objects.reference(le_length(&data[1..1 + size_len])?)?;
             add_ref = false;
             (value, &data[1 + size_len..])
         }
         m => return Err(err(&format!("unknown OPACK marker {m:#x}"))),
     };
 
-    if add_ref && !objects.contains(&value) {
-        objects.push(value.clone());
+    if add_ref {
+        objects.remember(&value)?;
     }
     Ok((value, remaining))
 }

@@ -21,10 +21,27 @@ int main(void) {
     size_t out_len = 0;
     const char *message = "GET /info RTSP/1.0\r\nCSeq: 1\r\n\r\n";
     const char *answer = "RTSP/1.0 200 OK\r\nCSeq: 1\r\n\r\n";
+    static const uint8_t message3[] = { 6, 1, 3 }, message5[] = { 6, 1, 5 };
     assert(server && client);
+
+    /* The first message must be message 1. */
+    assert(telik_hk_pair_setup(server, message3, sizeof(message3), &reply, &reply_len) == -1);
+    assert(telik_hk_pair_setup(server, message5, sizeof(message5), &reply, &reply_len) == -1);
+    assert(telik_hk_pair_setup(server, message5, 0, &reply, &reply_len) == -1);
 
     request = pair_setup_request1(&request_len, client);
     assert(request);
+    assert(telik_hk_pair_setup(server, request, request_len, &reply, &reply_len) == 0);
+    assert(pair_setup_response1(client, reply, reply_len) == 0);
+    free(reply);
+
+    /* Message 5 without message 3 has no key. The sender must start again. */
+    assert(telik_hk_pair_setup(server, message5, sizeof(message5), &reply, &reply_len) == -1);
+    assert(telik_hk_pair_setup(server, message3, sizeof(message3), &reply, &reply_len) == -1);
+    pair_setup_free(client);
+    client = pair_setup_new(PAIR_CLIENT_HOMEKIT_TRANSIENT, NULL, NULL, NULL, "client");
+    free(request);
+    request = pair_setup_request1(&request_len, client);
     assert(telik_hk_pair_setup(server, request, request_len, &reply, &reply_len) == 0);
     assert(pair_setup_response1(client, reply, reply_len) == 0);
     free(request);
@@ -36,6 +53,9 @@ int main(void) {
     assert(pair_setup_response2(client, reply, reply_len) == 0);
     free(request);
     free(reply);
+
+    /* The pairing is complete. */
+    assert(telik_hk_pair_setup(server, message5, sizeof(message5), &reply, &reply_len) == -1);
 
     /* The reply that ends pairing goes out in plain text. */
     assert(telik_hk_encrypt(server, answer, strlen(answer), &out, &out_len) == 0);
