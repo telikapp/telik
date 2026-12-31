@@ -71,7 +71,18 @@ While the sleep timer runs, a tile shows the minutes that remain and a ring. The
 2. **Given** 90 minutes on the tile in focus, **When** the user presses OK, **Then** the timer stops, the tile goes away
    and the first tile gets the focus.
 
+### User Story 6 - No white frame on the tile in focus (Priority: P1)
+
+Owner, 2026-12-31: "выбранная плиточка - каким-то стремным белым цветом обведена". The plain look drew a white frame, and
+it stayed until the Home screen started again. Now the tile in focus only grows, and the effects come back.
+
+**Independent Test**: Open a heavy app, press Home and move the focus. The tile in focus grows and has no frame.
+
 ## Requirements
+
+- **FR-010**: The plain look shows the focus with growth only. This replaces the white frame of specs 001 and 005.
+- **FR-011**: The plain look starts after three slow focus moves in a row. The first 4 seconds after a return to the Home
+  screen do not count. Each return starts with the effects on.
 
 - **FR-001**: The clock uses the 12-hour or 24-hour setting of the TV. The 12-hour time has no AM or PM mark.
 - **FR-002**: The date shows the day of the week, the day and the month in the language of Telik.

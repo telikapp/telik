@@ -114,6 +114,12 @@ internal fun HomeScreen(
     // Read only in snapshotFlow and in callbacks: a focus change does not recompose this scope (FR-022).
     val focusStamp = remember { mutableIntStateOf(0) }
     val fancy = state.glass && !slow
+    val frames = remember { FrameWatch() }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        frames.resumed(android.os.SystemClock.elapsedRealtime())
+        slow = false
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(Unit) { withFrameNanos { }; onFirstFrame() }
     LaunchedEffect(Unit) {
@@ -131,7 +137,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            if (n >= 3 && sum / n > 40_000_000L) slow = true
+            if (n >= 3 && frames.isSlow(android.os.SystemClock.elapsedRealtime(), sum / n / 1_000_000)) slow = true
         }
     }
 

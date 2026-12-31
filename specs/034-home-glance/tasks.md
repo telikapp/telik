@@ -16,6 +16,8 @@
 - [x] T013 The full gate passes with the live tiles. Check both tiles on the TV. 2026-12-31: exit 0, 363 tests. On the TV
   with a silent test media session: the artwork, OK, Up to the card, the next track, and the focus after the media ends.
   The timer: 30, 60, 90, off, and the focus after the tile goes away.
+- [x] T014 [US6] Remove the white frame and add `FrameWatch` with unit tests. Check on the TV after a heavy app.
+  2026-12-31: exit 0, 366 tests. Four returns from YouTube: no frame, the effects stay on.
 - [ ] T009 Check on the TV: the night tone after 23:00, music from the iPhone, two or more
   battery devices, the widgets on a row of their own, 12-hour time, a long name.
 - [ ] T010 The owner accepts the look (SC-002).

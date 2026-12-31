@@ -6,3 +6,4 @@ Home: OK works after a long OK, and the Home button closes the open menus.
 Sound to a HomePod from a 48 kHz source plays at the correct speed.
 The log no longer has song names or video addresses.
 Home: a large clock with the date, live tiles next to the apps (weather, battery, sleep timer, now playing), a calm night tone.
+Home: the tile in focus no longer gets a white frame after a heavy app.
