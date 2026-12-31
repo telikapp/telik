@@ -1,0 +1,30 @@
+# Spec 033. detekt runs with its default rules. This file has only the differences and their reasons.
+# The findings that were there before the gate are in detekt-baseline.xml. A new finding stops the build.
+style:
+  MagicNumber:
+    active: false # protocol bytes, colors and sizes of the screens
+  MaxLineLength:
+    maxLineLength: 160
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+  WildcardImport:
+    active: false
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+    functionPattern: '_?[a-z][a-zA-Z0-9]*' # the AirPlay code marks private functions with "_"
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+    propertyPattern: '[A-Za-z][A-Za-z0-9]*'
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+    ignoreDefaultParameters: true
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: false # LargeClass measures the same thing better
+exceptions:
+  TooGenericExceptionCaught:
+    active: true

@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.kover)
 }
 
 import java.io.File
@@ -92,6 +93,14 @@ android {
     // Spec 014: the Compose runtime calls android.os.Trace, which is a stub in JVM tests.
     testOptions { unitTests.isReturnDefaultValues = true }
 
+    // Spec 033: a new warning stops the build. The warnings from before the gate are in the baseline.
+    lint {
+        baseline = rootProject.file("config/lint-baseline.xml")
+        warningsAsErrors = true
+        // These depend on the date and on the network, not on the change.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    }
+
     buildFeatures {
         compose = true
         prefab = true
@@ -108,12 +117,14 @@ tasks.register("applyUxplayPatches") {
         }
         listOf("UxPlay", "openssl-cmake").forEach { component ->
             val patches = file("src/main/cpp/patches/$component").listFiles { f -> f.extension == "patch" }!!.sorted()
-            patches.forEach { patch ->
-                // Also builds from source archives, where submodules have no Git metadata.
-                if (git(component, "apply", "--reverse", "--check", "--unidiff-zero", patch.absolutePath).first != 0) {
-                    val result = git(component, "apply", "--unidiff-zero", patch.absolutePath)
-                    check(result.first == 0) { "Cannot apply ${patch.name}: ${result.second}" }
-                }
+            // A later patch changes the lines of an earlier one, so only the last patch in the tree can be reversed.
+            // This also works in source archives, where submodules have no Git metadata.
+            val last = patches.indexOfLast {
+                git(component, "apply", "--reverse", "--check", "--unidiff-zero", it.absolutePath).first == 0
+            }
+            patches.drop(last + 1).forEach { patch ->
+                val result = git(component, "apply", "--unidiff-zero", patch.absolutePath)
+                check(result.first == 0) { "Cannot apply ${patch.name}: ${result.second}" }
             }
         }
     }
@@ -123,7 +134,33 @@ tasks.configureEach {
     if (name.startsWith("configureCMake")) dependsOn("applyUxplayPatches")
 }
 
+// Spec 033: the limit is the measured line coverage, rounded down. Raise it with each change that adds tests.
+kover.reports.variant("debug") {
+    verify { rule("line coverage") { minBound(18) } }
+}
+
+// Spec 033: static analysis of the Kotlin code. The command line tool does not depend on the Kotlin plugin version.
+val detektCli = configurations.create("detektCli")
+
+fun registerDetekt(name: String, vararg extra: String) = tasks.register<JavaExec>(name) {
+    group = "verification"
+    classpath = detektCli
+    mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
+    val config = rootProject.file("config")
+    inputs.dir(config)
+    inputs.dir("src/main/kotlin")
+    args(
+        "--input", file("src/main/kotlin"),
+        "--config", File(config, "detekt.yml"),
+        "--baseline", File(config, "detekt-baseline.xml"),
+        "--build-upon-default-config", *extra,
+    )
+}
+registerDetekt("detekt")
+registerDetekt("detektBaseline", "--create-baseline")
+
 dependencies {
+    detektCli(libs.detekt.cli)
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM tests: the android.jar version is a stub.
     testImplementation("org.json:json:20260814")

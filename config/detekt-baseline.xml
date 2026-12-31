@@ -1,0 +1,256 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AirPlayService.kt$AirPlayService$want == 0 || (_clientVolDir != 0 &amp;&amp; want != _clientVolDir) || _clientVolSteps &gt;= CLIENT_VOL_MAX_STEPS</ID>
+    <ID>ComplexCondition:AirplayCrypto.kt$Bplist$--objectsLeft &lt; 0 || depth &gt; 32 || ref &lt; 0 || ref &gt;= numObjects</ID>
+    <ID>ComplexCondition:MainActivity.kt$MainActivity$!isTvDevice() &amp;&amp; !viewModel.pref(Prefs.RUN_IN_BACKGROUND).value &amp;&amp; !isChangingConfigurations &amp;&amp; viewModel.connectionCount.value == 0 &amp;&amp; !io.github.henry753951.airplayremote.remote.RemoteState.connected.value</ID>
+    <ID>ComplexCondition:MainScreen.kt$justStarted &amp;&amp; !audioOnly &amp;&amp; !videoPlaybackActive &amp;&amp; autoFullscreen &amp;&amp; remotePin == null</ID>
+    <ID>ComplexCondition:McpHttp.kt$McpHttp$b.size == 16 &amp;&amp; (0 until 10).all { b[it].toInt() == 0 } &amp;&amp; b[10].toInt() == -1 &amp;&amp; b[11].toInt() == -1</ID>
+    <ID>ComplexCondition:OkPress.kt$OkPress$!down || !isLong || !hasLong || long</ID>
+    <ID>ComplexCondition:PosterCache.kt$PosterCache$seg.size != 3 || seg[0] != "vi" || !seg[2].endsWith(".jpg") || seg[2] == "maxresdefault.jpg"</ID>
+    <ID>ComplexCondition:RaopSender.kt$RaopSender$data[i] == '\r'.code.toByte() &amp;&amp; data[i + 1] == '\n'.code.toByte() &amp;&amp; data[i + 2] == '\r'.code.toByte() &amp;&amp; data[i + 3] == '\n'.code.toByte()</ID>
+    <ID>ComplexCondition:SettingsScreen.kt$w != null &amp;&amp; w &gt; 0 &amp;&amp; h != null &amp;&amp; h &gt; 0</ID>
+    <ID>ComplexCondition:SpeakerDiscovery.kt$SpeakerDiscovery.&lt;no name provided&gt;$running &amp;&amp; !local &amp;&amp; info.serviceName.isNotBlank() &amp;&amp; info.serviceName in present &amp;&amp; host != null &amp;&amp; validIpv4(host) &amp;&amp; info.port in 1..65535</ID>
+    <ID>ComplexCondition:TvCastStage.kt$stage.visible &amp;&amp; !stage.revealing &amp;&amp; !stage.settling &amp;&amp; !pinShowing</ID>
+    <ID>ComplexCondition:TvTools.kt$TvTools$action != "list" &amp;&amp; given.isEmpty() &amp;&amp; (action != "set" || text.isNotBlank())</ID>
+    <ID>ComplexCondition:UiTree.kt$UiTree$n.right - n.left &lt;= TINY &amp;&amp; n.bottom - n.top &lt;= TINY &amp;&amp; n.text.isNullOrBlank() &amp;&amp; n.desc.isNullOrBlank()</ID>
+    <ID>ComplexCondition:VideoRenderer.kt$VideoRenderer$data[i] == 0.toByte() &amp;&amp; data[i + 1] == 0.toByte() &amp;&amp; data[i + 2] == 0.toByte() &amp;&amp; data[i + 3] == 1.toByte()</ID>
+    <ID>ComplexCondition:Weather.kt$Weather$max == null || min == null || max.isNull(i) || min.isNull(i)</ID>
+    <ID>CyclomaticComplexMethod:AgentApprove.kt$AgentApprove$private fun showOnMain(context: Context, p: OAuthServer.Pending)</ID>
+    <ID>CyclomaticComplexMethod:AirPlayService.kt$AirPlayService$private fun _startServer(ensureServiceStarted: Boolean)</ID>
+    <ID>CyclomaticComplexMethod:AirplayCrypto.kt$Bplist$fun decode(data: ByteArray): PValue?</ID>
+    <ID>CyclomaticComplexMethod:AirplayCrypto.kt$Bplist$fun encode(root: PValue): ByteArray</ID>
+    <ID>CyclomaticComplexMethod:AlacCodec.kt$AlacCodec$private fun lpcPrediction( error: IntArray, out: IntArray, n: Int, bps: Int, coefsIn: IntArray, order: Int, quant: Int )</ID>
+    <ID>CyclomaticComplexMethod:Ambient.kt$Ambient$fun pick(pixels: IntArray): Int?</ID>
+    <ID>CyclomaticComplexMethod:AudioMasterClock.kt$AudioMasterClock$private fun pollLoop(t: AudioTrack)</ID>
+    <ID>CyclomaticComplexMethod:AxmlParser.kt$AxmlParser$fun parse(bytes: ByteArray): XmlElement</ID>
+    <ID>CyclomaticComplexMethod:AxmlParser.kt$ManifestSummary$fun deepLinks(components: List&lt;Component&gt;): List&lt;String&gt;</ID>
+    <ID>CyclomaticComplexMethod:Bplist.kt$Bplist$fun strings(data: ByteArray): Map&lt;String, String&gt;</ID>
+    <ID>CyclomaticComplexMethod:ContinueWatching.kt$AppPreviews$fun read(context: Context): List&lt;PreviewItem&gt;</ID>
+    <ID>CyclomaticComplexMethod:ContinueWatching.kt$ContinueWatching$fun read(context: Context): List&lt;WatchNextItem&gt;</ID>
+    <ID>CyclomaticComplexMethod:DecoderSelector.kt$DecoderSelector$fun lowLatencyOptions(format: MediaFormat, info: MediaCodecInfo, mime: String, tryNum: Int): Boolean</ID>
+    <ID>CyclomaticComplexMethod:HomeBackdrop.kt$@Composable internal fun Backdrop( infoState: State&lt;FocusInfo?&gt;, shelfState: State&lt;io.github.henry753951.airplayremote.launcher.PreviewItem?&gt;, np: NowPlaying?, fancy: Boolean, scroll: ScrollState, )</ID>
+    <ID>CyclomaticComplexMethod:HomeControls.kt$@Composable internal fun FocusTile( fancy: Boolean, modifier: Modifier, selected: Boolean, onFocused: () -&gt; Unit, onClick: () -&gt; Unit, onLongClick: (() -&gt; Unit)?, grow: Float = 1.14f, // A shadow shows through translucent glass as a dark band, so glass tiles go without it. shadow: Boolean = true, glow: Color = Color.Black, // Spec 021: a control draws its own focus (the white platter), so the tile draws no highlight and no frame. plain: Boolean = false, clipShape: Shape = TileShape, content: @Composable () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:HomePodOutputService.kt$HomePodOutputService$private fun releaseSession()</ID>
+    <ID>CyclomaticComplexMethod:HomePodScreen.kt$@Composable internal fun HomePodScreen(onLocalNetwork: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:HomeScreen.kt$@Composable @OptIn(ExperimentalFoundationApi::class) internal fun HomeScreen( state: HomeState, onFirstFrame: () -&gt; Unit, onLaunch: (AppTile) -&gt; Unit, onWatchNext: (WatchNextItem) -&gt; Unit, onTelik: () -&gt; Unit, onTelikEntry: (TvHomeEntry) -&gt; Unit, onAttention: (Attention) -&gt; Unit, onToggleFavorite: (String) -&gt; Unit, onNowPlaying: () -&gt; Unit, onPlayPause: () -&gt; Unit, onNext: () -&gt; Unit, onAllowNowPlaying: () -&gt; Unit, onDismissNowPlaying: () -&gt; Unit, onAllowListings: () -&gt; Unit, onDismissListings: () -&gt; Unit, onEditFavorite: (String?) -&gt; Unit, onMoveFavorite: (String, Int) -&gt; Unit, onInput: (String) -&gt; Unit, onSettings: () -&gt; Unit, onSearch: () -&gt; Unit, onSleep: () -&gt; Unit, onEdit: (String) -&gt; Unit, onCloseEdit: () -&gt; Unit, onMove: (String, Int) -&gt; Unit, onHide: (String, Boolean) -&gt; Unit, onInfo: (String) -&gt; Unit, onAppMenu: (String?) -&gt; Unit, onStopApp: (String) -&gt; Unit, onShortcut: (String, String) -&gt; Unit, onUninstall: (String) -&gt; Unit, onNotifications: (Boolean) -&gt; Unit = {}, onDismissNotification: (io.github.henry753951.airplayremote.ancs.StoredNotification) -&gt; Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:HomeTiles.kt$@Composable internal fun telikCardText(entry: TvHomeEntry, t: TelikStatus): Triple&lt;String, String, Boolean&gt;</ID>
+    <ID>CyclomaticComplexMethod:MainScreen.kt$@Composable fun MainScreen( viewModel: MainViewModel, isInPip: Boolean = false, onSurfaceAvailable: (android.view.Surface) -&gt; Unit, onSurfaceDestroyed: (android.view.Surface) -&gt; Unit, onPip: () -&gt; Unit = {}, onLocalNetwork: () -&gt; Unit = {}, pageRequest: String? = null, onPageRequestHandled: () -&gt; Unit = {}, onLeave: () -&gt; Unit = {} )</ID>
+    <ID>CyclomaticComplexMethod:McpHttp.kt$McpHttp$fun read(input: InputStream): Request</ID>
+    <ID>CyclomaticComplexMethod:McpHttp.kt$McpHttp$private fun reason(status: Int)</ID>
+    <ID>CyclomaticComplexMethod:McpProtocol.kt$McpProtocol$fun handle(text: String): String?</ID>
+    <ID>CyclomaticComplexMethod:NotificationPanel.kt$NotificationPanel.Root$fun bind(p: Panel, icon: Bitmap?, pending: Int)</ID>
+    <ID>CyclomaticComplexMethod:OAuthServer.kt$OAuthServer$@Synchronized fun authorize(q: Map&lt;String, String&gt;, base: String): Start</ID>
+    <ID>CyclomaticComplexMethod:OAuthServer.kt$OAuthServer$@Synchronized fun token(form: Map&lt;String, String&gt;): Pair&lt;Int, JSONObject&gt;</ID>
+    <ID>CyclomaticComplexMethod:OverviewContent.kt$@Composable internal fun OverviewContent( viewModel: MainViewModel, video: @Composable () -&gt; Unit, onFullscreen: () -&gt; Unit, onPip: () -&gt; Unit, onLocalNetwork: () -&gt; Unit, showAudioMode: Boolean = false, onSettings: (() -&gt; Unit)? = null, focusSettings: Boolean = false )</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun eventLoop()</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun fillPlainRx()</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun pickLocalIp(): String?</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun sendSetupAp1()</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun startDelayedSends()</ID>
+    <ID>CyclomaticComplexMethod:RaopSender.kt$RaopSender$private fun startPacer()</ID>
+    <ID>CyclomaticComplexMethod:RemoteAccessibilityService.kt$RemoteAccessibilityService$fun rawKey(lowerName: String): Boolean</ID>
+    <ID>CyclomaticComplexMethod:RemoteAccessibilityService.kt$RemoteAccessibilityService$private fun systemKey(name: String): Boolean?</ID>
+    <ID>CyclomaticComplexMethod:RemoteEngine.kt$RemoteEngine$override fun onEvent(kind: String, detail: String)</ID>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun SettingResolution( value: String, onValueChange: (String) -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:ShortcutApi.kt$ShortcutApi$fun parse(method: String, target: String, authorization: String?, token: String): Result</ID>
+    <ID>CyclomaticComplexMethod:ShortcutServer.kt$ShortcutServer$private fun run(action: ShortcutAction)</ID>
+    <ID>CyclomaticComplexMethod:StereoResampler.kt$StereoResampler$fun process(samples: ShortArray, rate: Int): ShortArray</ID>
+    <ID>CyclomaticComplexMethod:TvCastStage.kt$@Composable internal fun rememberTvCastStage(connected: Boolean, streaming: Boolean, pinShowing: Boolean): TvCastStage</ID>
+    <ID>CyclomaticComplexMethod:TvConnectionSettings.kt$@Composable internal fun iphoneItems(viewModel: MainViewModel): List&lt;TvItem&gt;</ID>
+    <ID>CyclomaticComplexMethod:TvNowPlaying.kt$@Composable internal fun TvNowPlaying( viewModel: MainViewModel, onSettings: () -&gt; Unit, focusSettings: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:TvScreens.kt$@Composable internal fun TvRouter( viewModel: MainViewModel, page: TvPage, onPage: (TvPage) -&gt; Unit, idle: Boolean, covered: Boolean, onLocalNetwork: () -&gt; Unit, overview: @Composable (onSettings: () -&gt; Unit, focusSettings: Boolean) -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:TvSettingsComponents.kt$@Composable private fun TvSettingRow(item: TvItem, onClick: (() -&gt; Unit)?, modifier: Modifier, onFocused: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:TvSettingsPages.kt$@Composable internal fun TvCategory( viewModel: MainViewModel, page: TvPage, focusIndex: Int, onFocusIndex: (Int) -&gt; Unit, onBack: () -&gt; Unit, go: (TvPage) -&gt; Unit )</ID>
+    <ID>CyclomaticComplexMethod:TvTools.kt$TvTools$private fun act(id: Int, action: String, text: String?): ToolResult</ID>
+    <ID>CyclomaticComplexMethod:TvTools.kt$TvTools$private fun appInfo(pkg: String): ToolResult</ID>
+    <ID>CyclomaticComplexMethod:TvTools.kt$TvTools$private fun media(a: JSONObject): ToolResult</ID>
+    <ID>CyclomaticComplexMethod:TvTools.kt$TvTools$private fun tvRows(kind: String, pkg: String?, max: Int): ToolResult</ID>
+    <ID>CyclomaticComplexMethod:TvTools.kt$TvTools$private fun youtubeSubscriptions(action: String, text: String): ToolResult</ID>
+    <ID>CyclomaticComplexMethod:UiTree.kt$UiTree$fun keep(n: UiNode): Boolean</ID>
+    <ID>CyclomaticComplexMethod:UiTree.kt$UiTree$fun line(index: Int, n: UiNode, pkg: String?): String</ID>
+    <ID>CyclomaticComplexMethod:UsbMdnsAdvertiser.kt$UsbMdnsAdvertiser$private fun _answer(l: Link, from: InetSocketAddress, d: ByteArray)</ID>
+    <ID>CyclomaticComplexMethod:VideoControls.kt$fun handlePlayerKeyEvent( keyEvent: KeyEvent, controlsVisible: Boolean, controlsLocked: Boolean, isPlayPauseFocused: Boolean, seekIncrementMs: Long, viewModel: MainViewModel, showControls: () -&gt; Unit, unlockControls: () -&gt; Unit, onDpadSeek: (deltaMs: Long) -&gt; Unit, ): Boolean</ID>
+    <ID>CyclomaticComplexMethod:WebRoutes.kt$WebRoutes$fun handle(r: McpHttp.Request, remote: Boolean, base: String): WebResponse?</ID>
+    <ID>EmptyElseBlock:HomeControls.kt$if (it.isFocused &amp;&amp; !focused) onFocused()</ID>
+    <ID>EmptyElseBlock:TvTools.kt$TvTools$if (!n.performAction(AccessibilityNodeInfo.ACTION_SELECT)) throw ToolError("select failed")</ID>
+    <ID>FunctionOnlyReturningConstant:LocalAdbDriver.kt$LocalAdbDriver$fun sendKey(buttonName: String, isMappedToMenu: Boolean = false)</ID>
+    <ID>LargeClass:AirPlayService.kt$AirPlayService : LifecycleServiceRaopCallbackHandlerLogListener</ID>
+    <ID>LargeClass:RaopSender.kt$RaopSender</ID>
+    <ID>LongMethod:AirPlayService.kt$AirPlayService$override fun onCreate()</ID>
+    <ID>LongMethod:AirPlayService.kt$AirPlayService$private fun _startServer(ensureServiceStarted: Boolean)</ID>
+    <ID>LongMethod:AirplayCrypto.kt$Bplist$fun objectAt(ref: Long, depth: Int): PValue?</ID>
+    <ID>LongMethod:LauncherActivity.kt$LauncherActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
+    <ID>LongMethod:RaopSender.kt$RaopSender$private fun eventLoop()</ID>
+    <ID>LongMethod:RaopSender.kt$RaopSender$private fun startPacer()</ID>
+    <ID>LongMethod:StereoResampler.kt$StereoResampler$fun process(samples: ShortArray, rate: Int): ShortArray</ID>
+    <ID>LongMethod:VideoControls.kt$fun handlePlayerKeyEvent( keyEvent: KeyEvent, controlsVisible: Boolean, controlsLocked: Boolean, isPlayPauseFocused: Boolean, seekIncrementMs: Long, viewModel: MainViewModel, showControls: () -&gt; Unit, unlockControls: () -&gt; Unit, onDpadSeek: (deltaMs: Long) -&gt; Unit, ): Boolean</ID>
+    <ID>LongParameterList:AlacCodec.kt$AlacCodec$( error: IntArray, out: IntArray, n: Int, bps: Int, coefsIn: IntArray, order: Int, quant: Int )</ID>
+    <ID>LongParameterList:AlacCodec.kt$AlacCodec$( lpcIn: DoubleArray, order: Int, precision: Int, lpcOut: IntArray, shiftOut: IntArray, minShift: Int, maxShift: Int, zeroShift: Int )</ID>
+    <ID>LongParameterList:HomePodScreen.kt$HomePodColors$( val text: Color, val muted: Color, val tile: Color, val quiet: Color, val focusBg: Color, val focusFg: Color, val error: Color, val accent: Color )</ID>
+    <ID>LongParameterList:NativeBridge.kt$NativeBridge$(handle: Long, cushionMs: Int, percentilePct: Int, oboeBufferFrames: Int, forceSwAlac: Boolean, forceSwAac: Boolean, realtimePriority: Boolean, lowLatency: Boolean, benchmarkLog: Boolean)</ID>
+    <ID>LongParameterList:RaopSender.kt$RaopSender.Listener$(airplay2: Boolean, frames: Long, underruns: Long, padded: Long, retransmits: Long, captureHz: Double, clockHz: Double)</ID>
+    <ID>LongParameterList:RemoteNative.kt$RemoteNative$( name: String, pin: Int, deviceId: String, serverId: String, localIp: String, callback: Callback, privateKey: ByteArray, storageDir: String )</ID>
+    <ID>LongParameterList:RemoteNative.kt$RemoteNative$( title: String?, subtitle: String?, bundle: String?, durationMs: Long, positionMs: Long, playing: Boolean, jpeg: ByteArray?, )</ID>
+    <ID>LongParameterList:VideoControls.kt$( keyEvent: KeyEvent, controlsVisible: Boolean, controlsLocked: Boolean, isPlayPauseFocused: Boolean, seekIncrementMs: Long, viewModel: MainViewModel, showControls: () -&gt; Unit, unlockControls: () -&gt; Unit, onDpadSeek: (deltaMs: Long) -&gt; Unit, )</ID>
+    <ID>LoopWithTooManyJumpStatements:AerialCatalog.kt$AerialCatalog$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Ambient.kt$Ambient$for</ID>
+    <ID>LoopWithTooManyJumpStatements:AppRepository.kt$AppRepository$for</ID>
+    <ID>LoopWithTooManyJumpStatements:AudioMasterClock.kt$AudioMasterClock$while</ID>
+    <ID>LoopWithTooManyJumpStatements:AxmlParser.kt$ManifestSummary$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Bplist.kt$Bplist$for</ID>
+    <ID>LoopWithTooManyJumpStatements:ContinueWatching.kt$AppPreviews$while</ID>
+    <ID>LoopWithTooManyJumpStatements:ContinueWatching.kt$ContinueWatching$while</ID>
+    <ID>LoopWithTooManyJumpStatements:McpHttp.kt$McpHttp$while</ID>
+    <ID>LoopWithTooManyJumpStatements:PlaybackCapture.kt$PlaybackCapture$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PlaybackCapture.kt$PlaybackCapture$while</ID>
+    <ID>LoopWithTooManyJumpStatements:RaopSender.kt$RaopSender$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RaopSender.kt$RaopSender$while</ID>
+    <ID>LoopWithTooManyJumpStatements:TvTools.kt$TvTools$while</ID>
+    <ID>LoopWithTooManyJumpStatements:UsbMdnsAdvertiser.kt$UsbMdnsAdvertiser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:VideoRenderer.kt$VideoRenderer$while</ID>
+    <ID>MatchingDeclarationName:TvRename.kt$TvNameError</ID>
+    <ID>MatchingDeclarationName:TvScreens.kt$TvPage</ID>
+    <ID>MaxLineLength:AirPlayVideoPlayer.kt$AirPlayVideoPlayer$// readyToPlay = the timeline is established, NOT exoplayer's buffering state: for vod that means the duration is known; for live there is no duration so being playable is enough. the sender holds its timeline (and /play) until this, so it must not go true early</ID>
+    <ID>MaxLineLength:AxmlParser.kt$ManifestSummary$Component</ID>
+    <ID>MaxLineLength:AxmlParser.kt$ManifestSummary$val kind = when (c.name) { "activity", "activity-alias" -&gt; "activity"; "provider" -&gt; "provider"; "service" -&gt; "service"; "receiver" -&gt; "receiver"; else -&gt; return@mapNotNull null }</ID>
+    <ID>MaxLineLength:ContinueWatching.kt$ContinueWatching$Log.i("ContinueWatching", "$pkg: ${l.size} items, ${l.count { it.intentUri.isNullOrBlank() }} no link, ${l.count { it.artUri.isNullOrBlank() }} no art")</ID>
+    <ID>MaxLineLength:GestureStates.kt$ServerVolumeState$androidx.core.content.ContextCompat.registerReceiver(context, receiver, IntentFilter(VolumeBroadcast.ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)</ID>
+    <ID>MaxLineLength:HomeCards.kt$FocusTile</ID>
+    <ID>MaxLineLength:HomeOverlays.kt$Text(stringResource(R.string.home_notifications_empty), Modifier.focusRequester(first).focusable(), color = Color.White.copy(alpha = 0.6f), fontSize = TvType.Headline)</ID>
+    <ID>MaxLineLength:HomeOverlays.kt$if (n.text.isNotBlank()) Text(n.text, color = color.copy(alpha = 0.85f), fontSize = TvType.Body, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:HomeOverlays.kt$if (n.title.isNotBlank()) Text(n.title, color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:HomePodOutputService.kt$HomePodOutputService$val open = PendingIntent.getActivity(this, 42, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)</ID>
+    <ID>MaxLineLength:HomeTopBar.kt$Text(report.now.text(io.github.henry753951.airplayremote.weather.Weather.fahrenheit()), color = color, fontSize = TvType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)</ID>
+    <ID>MaxLineLength:HomeTopBar.kt$val city = io.github.henry753951.airplayremote.weather.Weather.cityName(ctx) ?: io.github.henry753951.airplayremote.weather.Weather.zoneCity(java.util.TimeZone.getDefault().id).orEmpty()</ID>
+    <ID>MaxLineLength:IphoneLink.kt$IphoneLink$Log.i(TAG, "notification: uid=${n.uid} app=${n.app} title=${n.title.length} subtitle=${n.subtitle.length} message=${n.message.length} modified=${ask.modified} quiet=${ask.silent}")</ID>
+    <ID>MaxLineLength:McpProtocol.kt$fun JSONObject.intOrNull(key: String): Int?</ID>
+    <ID>MaxLineLength:OAuthServer.kt$OAuthServer$clients.values.forEach { c.put(JSONObject().put("id", it.id).put("name", it.name).put("redirects", JSONArray(it.redirects)).put("created", it.created)) }</ID>
+    <ID>MaxLineLength:OAuthServer.kt$OAuthServer$if (pending.values.count { it.result == null &amp;&amp; clock() &lt;= it.until } &gt;= MAX_PENDING) return fail("temporarily_unavailable", "too many requests wait on the TV")</ID>
+    <ID>MaxLineLength:Prefs.kt$Prefs$val SERVER_NAME = str("server_name", if (java.util.Locale.getDefault().language == "ru") "Телик" else "Telik", restart = true) { it.isNotBlank() &amp;&amp; it.toByteArray(Charsets.UTF_8).size &lt;= 63 &amp;&amp; it.none(Char::isISOControl) }</ID>
+    <ID>MaxLineLength:RaopSender.kt$RaopSender$for</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$var token by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(io.github.henry753951.airplayremote.shortcuts.ShortcutToken.get(ctx)) }</ID>
+    <ID>MaxLineLength:SpeakerDiscovery.kt$SpeakerDiscovery.&lt;no name provided&gt;$if</ID>
+    <ID>MaxLineLength:TvConnectionSettings.kt$)</ID>
+    <ID>MaxLineLength:TvConnectionSettings.kt$if (state.status == io.github.henry753951.airplayremote.ancs.IphoneLink.Status.NO_ANCS) "\n\n" + stringResource(R.string.setting_iphone_no_ancs_desc) else ""</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"$p \"${s(1)}\"${s(2)?.let { " · \"$it\"" } ?: ""}${if (pos &gt; 0) " pos=${time(pos)}" else ""}${if (len &gt; 0) " len=${time(len)}" else ""}${s(6)?.let { if (kind == "preview") " channel=$it" else " type=$it" } ?: ""}${s(5)?.let { " uri=$it" } ?: ""}"</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"action" to "enum(click|long_click|focus|select|scroll_forward|scroll_backward|scroll_up|scroll_down|scroll_left|scroll_right|set_text|clear):action"</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"channels" -&gt; TvContract.Channels.CONTENT_URI to arrayOf("package_name", "display_name", "description", "type", "app_link_intent_uri", "browsable", "_id")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"preview" -&gt; TvContract.PreviewPrograms.CONTENT_URI to arrayOf("package_name", "title", "episode_title", "last_playback_position_millis", "duration_millis", "intent_uri", "channel_id")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"text?" to "string:for set_text"</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$"watch_next" -&gt; TvContract.WatchNextPrograms.CONTENT_URI to arrayOf("package_name", "title", "episode_title", "last_playback_position_millis", "duration_millis", "intent_uri", "watch_next_type")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$(m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))?.let { sb.append(" by \"").append(it).append('"') }</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$action = true</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$intent.flags = intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$listOf("kind" to "enum(activity|window|media|logcat)", "package?" to "string:for logcat", "lines?" to "integer:logcat lines, default 100")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$listOf("kind?" to "enum(watch_next|preview|channels):default watch_next", "package?" to "string", "max?" to "integer:default 20")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$listOf("query?" to "string", "package?" to "string", "play?" to "boolean:play the first result")</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$pm.queryIntentActivities(Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH"), PackageManager.MATCH_ALL).map { it.activityInfo.packageName + " PLAY" }</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$runCatching { (RemoteAccessibilityService.instance ?: context).startActivity(Intent(context, dev.tvhomekit.WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$sb.append("search: ${if (search) "SEARCH " else ""}${if (play) "MEDIA_PLAY_FROM_SEARCH " else ""}${if (assist) "ASSIST" else ""}".trimEnd().let { if (it == "search:") "search: none" else it }).append('\n')</ID>
+    <ID>MaxLineLength:TvTools.kt$TvTools$val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, if (action == "clear") "" else text.orEmpty()) }</ID>
+    <ID>MemberNameEqualsClassName:Ancs.kt$Ancs.Asks$private val asks = LinkedHashMap&lt;Long, Ask&gt;()</ID>
+    <ID>NestedBlockDepth:AirPlayIdentity.kt$AirPlayIdentity$fun hardwareAddress(): ByteArray</ID>
+    <ID>NestedBlockDepth:AlacCodec.kt$AlacCodec$private fun linearPredictor( samples: IntArray, frames: Int, order: Int, quant: Int, coefs: IntArray ): IntArray</ID>
+    <ID>NestedBlockDepth:AlacCodec.kt$AlacCodec$private fun lpcPrediction( error: IntArray, out: IntArray, n: Int, bps: Int, coefsIn: IntArray, order: Int, quant: Int )</ID>
+    <ID>NestedBlockDepth:AlacCodec.kt$AlacCodec$private fun riceDecode(br: BitReader, n: Int, bps: Int, riceHistoryMult: Int): IntArray</ID>
+    <ID>NestedBlockDepth:AudioMasterClock.kt$AudioMasterClock$private fun pollLoop(t: AudioTrack)</ID>
+    <ID>NestedBlockDepth:AxmlParser.kt$AxmlParser$fun parse(bytes: ByteArray): XmlElement</ID>
+    <ID>NestedBlockDepth:AxmlParser.kt$ManifestSummary$fun deepLinks(components: List&lt;Component&gt;): List&lt;String&gt;</ID>
+    <ID>NestedBlockDepth:ContinueWatching.kt$AppPreviews$fun read(context: Context): List&lt;PreviewItem&gt;</ID>
+    <ID>NestedBlockDepth:ContinueWatching.kt$ContinueWatching$fun read(context: Context): List&lt;WatchNextItem&gt;</ID>
+    <ID>NestedBlockDepth:DecoderSelector.kt$DecoderSelector$fun lowLatencyOptions(format: MediaFormat, info: MediaCodecInfo, mime: String, tryNum: Int): Boolean</ID>
+    <ID>NestedBlockDepth:HomePodOutputService.kt$HomePodOutputService$@Suppress("DEPRECATION") override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int</ID>
+    <ID>NestedBlockDepth:LocalNetworkAddress.kt$LocalNetworkAddress$fun get(context: Context): String?</ID>
+    <ID>NestedBlockDepth:PlaybackCapture.kt$PlaybackCapture$private fun updateClock(rec: AudioRecord)</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun eventLoop()</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun fillPlainRx()</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun pickLocalIp(): String?</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun readControlResponse(timeoutMs: Int = 10000, expectedCseq: Int? = null): ControlResponse</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun sendSetupAp1()</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun txLoop(queue: java.util.ArrayDeque&lt;TxItem&gt;, lock: Any)</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun udpControlLoop()</ID>
+    <ID>NestedBlockDepth:RaopSender.kt$RaopSender$private fun udpTimingLoop()</ID>
+    <ID>NestedBlockDepth:TvTools.kt$TvTools$private fun tvRows(kind: String, pkg: String?, max: Int): ToolResult</ID>
+    <ID>NestedBlockDepth:VideoDownloader.kt$VideoDownloader$private fun _publish(file: File): String?</ID>
+    <ID>PrintStackTrace:RemoteNative.kt$RemoteNative$e</ID>
+    <ID>ReturnCount:AirplayCrypto.kt$Bplist$fun decode(data: ByteArray): PValue?</ID>
+    <ID>ReturnCount:AirplayCrypto.kt$Bplist$fun objectAt(ref: Long, depth: Int): PValue?</ID>
+    <ID>ReturnCount:Ancs.kt$Ancs.AttributeReader$fun feed(packet: ByteArray): Notification?</ID>
+    <ID>ReturnCount:HapServer.kt$HapServer.Connection$private fun finishSetup(tlv: Map&lt;Int, ByteArray&gt;): ByteArray</ID>
+    <ID>ReturnCount:HapServer.kt$HapServer.Connection$private fun pairSetup(tlv: Map&lt;Int, ByteArray&gt;): ByteArray</ID>
+    <ID>ReturnCount:IphoneNotifications.kt$IphoneNotifications$private fun lookup(ctx: Context, apps: SharedPreferences, bundle: String): Boolean</ID>
+    <ID>ReturnCount:OAuthServer.kt$OAuthServer$@Synchronized fun authorize(q: Map&lt;String, String&gt;, base: String): Start</ID>
+    <ID>ReturnCount:OAuthServer.kt$OAuthServer$@Synchronized fun token(form: Map&lt;String, String&gt;): Pair&lt;Int, JSONObject&gt;</ID>
+    <ID>ReturnCount:RemoteAccessibilityService.kt$RemoteAccessibilityService$private fun systemKey(name: String): Boolean?</ID>
+    <ID>ReturnCount:RemoteTvBridge.kt$RemoteTvBridge$fun mediaKey(name: String): Boolean</ID>
+    <ID>ReturnCount:UsbMdnsAdvertiser.kt$UsbMdnsAdvertiser$private fun _foreign(d: ByteArray): Boolean?</ID>
+    <ID>ReturnCount:VideoDownloader.kt$VideoDownloader$private fun _publish(file: File): String?</ID>
+    <ID>SpreadOperator:HapServer.kt$HapServer.Connection$(*items.toTypedArray())</ID>
+    <ID>SwallowedException:AirPlayIdentity.kt$AirPlayIdentity$e: Exception</ID>
+    <ID>SwallowedException:AirplayCrypto.kt$AirplayCrypto$e2: Exception</ID>
+    <ID>SwallowedException:AirplayCrypto.kt$AirplayCrypto$e: Exception</ID>
+    <ID>SwallowedException:AudioMasterClock.kt$AudioMasterClock$e: Exception</ID>
+    <ID>SwallowedException:HapCrypto.kt$HapCrypto$e: org.bouncycastle.crypto.InvalidCipherTextException</ID>
+    <ID>SwallowedException:HapServer.kt$HapServer.Connection$e: EOFException</ID>
+    <ID>SwallowedException:HomeKitService.kt$HomeKitService$e: SecurityException</ID>
+    <ID>SwallowedException:NowPlaying.kt$NowPlayingWatcher$e: SecurityException</ID>
+    <ID>SwallowedException:PlaybackCapture.kt$PlaybackCapture$e: Exception</ID>
+    <ID>SwallowedException:RaopSender.kt$RaopSender$e: SocketTimeoutException</ID>
+    <ID>SwallowedException:RemoteAccessibilityService.kt$RemoteAccessibilityService$e: Exception</ID>
+    <ID>SwallowedException:RemoteAccessibilityService.kt$RemoteAccessibilityService$e: RuntimeException</ID>
+    <ID>SwallowedException:TvTools.kt$TvTools$e: RuntimeException</ID>
+    <ID>ThrowsCount:AxmlParser.kt$AxmlParser$fun parse(bytes: ByteArray): XmlElement</ID>
+    <ID>ThrowsCount:HapServer.kt$HapRequest.Companion$fun read(next: () -&gt; Int): HapRequest</ID>
+    <ID>ThrowsCount:HapServer.kt$HapServer.Connection$private fun nextByte(): Int</ID>
+    <ID>ThrowsCount:McpHttp.kt$McpHttp$fun read(input: InputStream): Request</ID>
+    <ID>ThrowsCount:RaopSender.kt$RaopSender$private fun fillPlainRx()</ID>
+    <ID>ThrowsCount:RaopSender.kt$RaopSender$private fun pairTransient()</ID>
+    <ID>ThrowsCount:RaopSender.kt$RaopSender$private fun sendSetupAp1()</ID>
+    <ID>ThrowsCount:TvTools.kt$TvTools$private fun act(id: Int, action: String, text: String?): ToolResult</ID>
+    <ID>ThrowsCount:TvTools.kt$TvTools$private fun media(a: JSONObject): ToolResult</ID>
+    <ID>ThrowsCount:TvTools.kt$TvTools$private fun node(id: Int): AccessibilityNodeInfo</ID>
+    <ID>ThrowsCount:TvTools.kt$TvTools$private fun tvRows(kind: String, pkg: String?, max: Int): ToolResult</ID>
+    <ID>TooGenericExceptionCaught:AirPlayIdentity.kt$AirPlayIdentity$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AirPlayService.kt$AirPlayService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AirplayCrypto.kt$AirplayCrypto$e2: Exception</ID>
+    <ID>TooGenericExceptionCaught:AirplayCrypto.kt$AirplayCrypto$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AudioMasterClock.kt$AudioMasterClock$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AudioMasterClock.kt$AudioMasterClock$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ContinueWatching.kt$AppPreviews$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ContinueWatching.kt$ContinueWatching$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DacpController.kt$DacpController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DecoderSelector.kt$DecoderSelector$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HapServer.kt$HapServer.Connection$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HardwareInputController.kt$HardwareInputController$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HeadphonesTool.kt$HeadphonesTool$e: IndexOutOfBoundsException</ID>
+    <ID>TooGenericExceptionCaught:HomeKitService.kt$HomeKitService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HomeKitService.kt$HomeKitService.Companion$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:LocalShell.kt$LocalShell$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:McpProtocol.kt$McpProtocol$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:PlaybackCapture.kt$PlaybackCapture$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PlaybackCapture.kt$PlaybackCapture$t: Exception</ID>
+    <ID>TooGenericExceptionCaught:PosterCache.kt$PosterCache$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RaopSender.kt$RaopSender$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteAccessibilityService.kt$RemoteAccessibilityService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteAccessibilityService.kt$RemoteAccessibilityService$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:RemoteEngine.kt$RemoteEngine$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteEngine.kt$RemoteEngine$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:SocketServer.kt$SocketServer$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:TvAccessory.kt$TvAccessory$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:TvTools.kt$TvTools$e: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:UsbMdnsAdvertiser.kt$UsbMdnsAdvertiser$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:VideoDownloader.kt$VideoDownloader$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:VideoPipeline.kt$VideoPipeline$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:VideoRenderer.kt$VideoRenderer$e: Exception</ID>
+    <ID>TopLevelPropertyNaming:TvTokens.kt$// one page frame for home, guides and settings, so nothing jumps sideways between levels internal val TV_EDGE_START = 80.dp</ID>
+    <ID>TopLevelPropertyNaming:TvTokens.kt$internal val TV_ART_SIZE = 340.dp</ID>
+    <ID>TopLevelPropertyNaming:TvTokens.kt$internal val TV_EDGE_END = 64.dp</ID>
+    <ID>UnusedParameter:GestureStates.kt$VolumeAndBrightnessGestureState$dragAmount: Float</ID>
+    <ID>UnusedParameter:LocalAdbDriver.kt$LocalAdbDriver$buttonName: String</ID>
+    <ID>UnusedParameter:LocalAdbDriver.kt$LocalAdbDriver$context: Context</ID>
+    <ID>UnusedParameter:LocalAdbDriver.kt$LocalAdbDriver$isMappedToMenu: Boolean = false</ID>
+    <ID>UnusedParameter:TvScreens.kt$covered: Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

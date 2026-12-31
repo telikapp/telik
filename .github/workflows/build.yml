@@ -38,9 +38,18 @@ jobs:
         with:
           toolchain: '1.98.0'
           targets: armv7-linux-androideabi
+          components: clippy, llvm-tools
+      - name: Check Remote protocol
+        working-directory: remote
+        run: cargo clippy --locked -p atv-core --all-targets -- -D warnings
+      - name: Install the Rust coverage tool
+        run: cargo install --locked cargo-llvm-cov --version 0.9.4
+      # Spec 033: the limit is the measured line coverage, rounded down. It only goes up.
       - name: Test Remote protocol
         working-directory: remote
-        run: cargo test --locked -p atv-core
+        run: cargo llvm-cov --locked -p atv-core --summary-only --fail-under-lines 62
+      - name: Test native code
+        run: scripts/test-native.sh
       - name: Build Remote native library
         run: scripts/build-remote.sh
       - name: Prepare signing key
@@ -57,7 +66,7 @@ jobs:
             printf 'keyPassword=%s\n' "$PASSWORD"
           } >> local.properties
       - name: Build, unit test and lint
-        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:lintRelease --max-workers 4 --stacktrace
+        run: ./gradlew :app:detekt :app:testDebugUnitTest :app:koverVerifyDebug :app:assembleRelease :app:lintRelease --max-workers 4 --stacktrace
       - name: Check whitespace
         run: git diff --check
       - name: Upload signed test APK
