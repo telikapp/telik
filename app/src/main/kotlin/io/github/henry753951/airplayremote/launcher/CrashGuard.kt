@@ -8,7 +8,8 @@ import android.content.pm.PackageManager
 /**
  * FR-017: if Home fails to start three times in a row, Telik drops the Home role
  * by disabling its Home alias, so the system falls back to the maker's Home screen.
- * A start counts as failed until the first frame is drawn or the activity ends normally.
+ * A start counts as failed until Home runs for [STABLE_MS] or the user leaves it. The first frame is too early:
+ * Home reads its data and its images after it, and a crash there repeats too (spec 033).
  * Spec 032: Telik keeps the role when no other Home screen exists, because then the
  * system shows only its black FallbackHome.
  */
@@ -30,12 +31,11 @@ class CrashGuard(private val context: Context) {
 
     /** Call after the first frame. Repairs an alias that the guard switched off on a TV with no other Home. */
     fun onFirstFrame() {
-        prefs.edit().putInt(KEY, 0).apply()
         if (shouldRepair(homeEnabled(), otherHomes(context))) setHomeEnabled(true)
     }
 
-    /** Call in onDestroy: an activity that ends normally did not fail. */
-    fun onEnd() { prefs.edit().putInt(KEY, 0).apply() }
+    /** Call after [STABLE_MS], in onStop and in onDestroy: a crash calls none of them. */
+    fun onStable() { prefs.edit().putInt(KEY, 0).apply() }
 
     private fun homeEnabled(): Boolean =
         context.packageManager.getComponentEnabledSetting(alias) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -53,6 +53,7 @@ class CrashGuard(private val context: Context) {
         private const val KEY = "failed_starts"
         private const val ALIAS = "io.github.henry753951.airplayremote.launcher.HomeAlias"
         const val MAX_FAILURES = 3
+        const val STABLE_MS = 10_000L
 
         fun shouldDrop(failures: Int, otherHomes: Int) = failures >= MAX_FAILURES && otherHomes > 0
 

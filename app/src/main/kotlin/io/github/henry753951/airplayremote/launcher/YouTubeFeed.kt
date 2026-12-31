@@ -125,6 +125,13 @@ object YouTubeSubs {
         }
     }
 
+    /**
+     * True when the feeds must be read again: the last good read is older than [staleMs], and the last try is older
+     * than [retryMs]. A TV that starts before its network gets the videos on the next visit of Home.
+     */
+    fun isDue(now: Long, fetched: Long, tried: Long, staleMs: Long, retryMs: Long): Boolean =
+        now - fetched !in 0 until staleMs && now - tried !in 0 until retryMs
+
     fun videosToJson(videos: List<YtVideo>): JSONArray = JSONArray().apply {
         videos.forEach { v ->
             put(JSONObject().put("id", v.id).put("c", v.channelId).put("t", v.title).put("p", v.published).put("s", v.short))
@@ -148,11 +155,14 @@ object YouTubeFeed {
     private const val KEY_CHANNELS = "channels"
     private const val CACHE = "youtube_feed.json"
     const val STALE_MS = 3 * 60 * 60_000L
+    private const val RETRY_MS = 5 * 60_000L
     private const val KEEP_PER_CHANNEL = 4
     private const val PAGE_LIMIT = 4 shl 20
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
+    /** The last try, also a failed one. Guarded by [lock]. */
+    private var tried = 0L
     private val _updates = MutableStateFlow(0L)
     /** Changes after each refresh or list change: Home reads the videos again. */
     val updates: StateFlow<Long> = _updates
@@ -191,17 +201,22 @@ object YouTubeFeed {
         val app = context.applicationContext
         scope.launch {
             if (channels(app).isEmpty()) return@launch
-            val fetched = readCache(app)?.optLong("fetched") ?: 0L
-            if (now - fetched in 0 until STALE_MS) return@launch
-            refresh(app)
+            // The check is in the lock: two visits of Home in a row read the feeds once.
+            lock.withLock {
+                val fetched = readCache(app)?.optLong("fetched") ?: 0L
+                if (YouTubeSubs.isDue(now, fetched, tried, STALE_MS, RETRY_MS)) load(app)
+            }
         }
     }
 
+    suspend fun refresh(context: Context) = lock.withLock { load(context.applicationContext) }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun refresh(context: Context) = lock.withLock {
-        val app = context.applicationContext
+    private suspend fun load(app: Context) {
+        tried = System.currentTimeMillis()
         val entries = channels(app)
-        val old = YouTubeSubs.videosFromJson(readCache(app)?.optJSONArray("videos")).groupBy { it.channelId }
+        val cache = readCache(app)
+        val old = YouTubeSubs.videosFromJson(cache?.optJSONArray("videos")).groupBy { it.channelId }
         val ids = entries.mapNotNull { e -> if (YouTubeSubs.isChannelId(e)) e else resolve(app, e) }.distinct()
         val io = Dispatchers.IO.limitedParallelism(4)
         val failed = java.util.concurrent.atomic.AtomicInteger()
@@ -214,7 +229,10 @@ object YouTubeFeed {
                 }
             }.awaitAll().flatten()
         }
-        writeCache(app, JSONObject().put("fetched", System.currentTimeMillis()).put("videos", YouTubeSubs.videosToJson(videos)))
+        // Without one good answer the read failed: the cache keeps its age.
+        val good = ids.size > failed.get()
+        val fetched = if (good) System.currentTimeMillis() else cache?.optLong("fetched") ?: 0L
+        writeCache(app, JSONObject().put("fetched", fetched).put("videos", YouTubeSubs.videosToJson(videos)))
         // Counts only: no channel names or titles in the log (FR-008).
         Log.i(TAG, "refreshed: ${ids.size}/${entries.size} channels, ${videos.size} videos, $failed failed")
         _updates.update { it + 1 }
