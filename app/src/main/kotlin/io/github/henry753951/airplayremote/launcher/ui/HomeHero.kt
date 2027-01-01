@@ -31,7 +31,7 @@ internal suspend fun showHero(
         hero.value = focus
         delay(PROGRAM_MS)
     } else {
-        // A fast move over the tiles loads nothing.
+        // A fast move over the tiles loads nothing, and the tile grows before the large fade starts.
         delay(FOCUS_PAUSE_MS)
         val first = list.firstOrNull()
         val ready = first?.artUri?.let { uri -> withTimeoutOrNull(HERO_WAIT_MS) { settleArt(context, uri, null) } } != null
@@ -52,6 +52,6 @@ internal suspend fun showHero(
     }
 }
 
-private const val FOCUS_PAUSE_MS = 120L
+private const val FOCUS_PAUSE_MS = 220L
 private const val HERO_WAIT_MS = 700L
 private const val PROGRAM_MS = 6_000L

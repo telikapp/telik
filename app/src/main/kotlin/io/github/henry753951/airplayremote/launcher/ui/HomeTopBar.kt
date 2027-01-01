@@ -1,10 +1,14 @@
 package io.github.henry753951.airplayremote.launcher.ui
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.State
@@ -54,22 +58,44 @@ internal fun FocusTitle(
     val info = focus?.entry?.let { e -> telikCardText(e, telik).let { (t, sub, _) -> focus.copy(title = t, subtitle = sub) } } ?: focus
     val title = info?.title ?: stringResource(R.string.tv_home_title)
     val sub = info?.subtitle?.takeIf { it.isNotBlank() } ?: if (!isDefault) stringResource(R.string.home_not_default) else ""
-    // FR-019: the text fades as the picture does.
-    val spec = tween<Float>(if (fancy) FADE_MS else 0)
-    AnimatedContent(
-        title to sub,
-        transitionSpec = { fadeIn(spec) togetherWith fadeOut(spec) using null },
-        contentAlignment = Alignment.BottomStart,
-        label = "title",
-    ) { (name, line) ->
-        Column(Modifier.padding(bottom = 4.dp)) {
-            Text(
-                name, color = Color.White, fontSize = TvType.Title1,
-                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (line.isNotBlank()) {
-                Text(line, color = Color.White.copy(alpha = 0.7f), fontSize = TvType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+    FadingTitle(title, sub, fancy)
+}
+
+/** FR-019: the text fades as the picture does. The alpha goes to the glyphs, so no frame needs a buffer of its own. */
+@Composable
+private fun FadingTitle(title: String, line: String, fancy: Boolean) {
+    val target = title to line
+    var from by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var to by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = to
+        to = target
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(if (fancy) FADE_MS else 0))
+        from = null
+    }
+    Box(contentAlignment = Alignment.BottomStart) {
+        from?.let { TitleText(it) { 1f - progress.value } }
+        TitleText(to) { progress.value }
+    }
+}
+
+@Composable
+private fun TitleText(text: Pair<String, String>, alpha: () -> Float) {
+    Column(
+        Modifier.padding(bottom = 4.dp).graphicsLayer {
+            this.alpha = alpha()
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
+    ) {
+        Text(
+            text.first, color = Color.White, fontSize = TvType.Title1,
+            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (text.second.isNotBlank()) {
+            Text(text.second, color = Color.White.copy(alpha = 0.7f), fontSize = TvType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
