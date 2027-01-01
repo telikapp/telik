@@ -42,6 +42,11 @@ object PosterCache {
 
     fun peekLarge(uri: String): Bitmap? = large.get(uri)
 
+    /** Keeps the card size of a program as its large art: the large one did not come in time. */
+    fun settle(uri: String, art: Bitmap) {
+        large.put(uri, art)
+    }
+
     /** The art at the Top Shelf size. For YouTube, the largest thumbnail first. */
     fun loadLarge(context: Context, uri: String): Bitmap? {
         peekLarge(uri)?.let { return it }

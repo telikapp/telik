@@ -169,20 +169,13 @@ internal fun HomeScreen(
     // T058, as the tvOS Top Shelf: a focused app with channels shows its programs, one every 6 seconds.
     val shelf = remember { mutableStateOf<io.github.henry753951.airplayremote.launcher.PreviewItem?>(null) }
     val previews = androidx.compose.runtime.rememberUpdatedState(state.previews)
+    // Spec 034 FR-019: what the title and the backdrop show. It follows the focus when the picture is ready.
+    val hero = remember { mutableStateOf<FocusInfo?>(null) }
+    val artCtx = LocalContext.current.applicationContext
     LaunchedEffect(Unit) {
         // The programs can load after the focus, so a new list counts too.
-        snapshotFlow { info.value?.pkg?.let { it to previews.value[it].orEmpty().distinctBy { p -> p.artUri } } }.collectLatest { target ->
-            // Spec 034 US7: a widget or the top bar has no art of its own, so the art of the last app stays.
-            val (pkg, list) = target ?: return@collectLatest
-            if (shelf.value?.packageName != pkg) shelf.value = null
-            if (list.isEmpty()) return@collectLatest
-            if (shelf.value == null) delay(300)
-            var i = 0
-            while (true) {
-                shelf.value = list[i++ % list.size]
-                delay(6_000)
-            }
-        }
+        snapshotFlow { info.value to info.value?.pkg?.let { previews.value[it] }.orEmpty().distinctBy { it.artUri } }
+            .collectLatest { (focus, list) -> showHero(artCtx, focus, list, hero, shelf) }
     }
     // 006 US9: the weather of the clock and the forecast. Read only in Clock and FocusTitle.
     val weather = remember { mutableStateOf<io.github.henry753951.airplayremote.weather.WeatherReport?>(null) }
@@ -247,7 +240,7 @@ internal fun HomeScreen(
         val now = rememberLocalTime()
         val night = remember { derivedStateOf { ClockRules.isNight(now.value.toLocalTime()) } }
         val shelfFocus = remember { FocusRequester() }
-        Backdrop(info, shelf, state.nowPlaying, fancy, night, scroll)
+        Backdrop(hero, shelf, state.nowPlaying, fancy, night, scroll)
       CompositionLocalProvider(LocalTitleShown provides titleShown) {
 
         val defaultSpec = LocalBringIntoViewSpec.current
@@ -310,12 +303,12 @@ internal fun HomeScreen(
                             val a = c.attention
                             val np = c.nowPlaying
                             when {
-                                c.topBar -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
+                                c.topBar -> FocusTitle(hero, shelf, weather, state.isDefault, state.telik, fancy)
                                 a != null -> AttentionRow(a, fancy) { onAttention(a) }
                                 np != null -> NowPlayingCard(np, fancy, { focusStamp.intValue++; onRowFocus(-1) }, onNowPlaying, onPlayPause, onNext)
                                 c.nowPlayingHint -> PermissionHint(stringResource(R.string.home_np_hint), fancy, onAllowNowPlaying, onDismissNowPlaying)
                                 c.listingsHint -> PermissionHint(stringResource(R.string.home_listings_hint), fancy, onAllowListings, onDismissListings)
-                                else -> FocusTitle(info, shelf, weather, state.isDefault, state.telik)
+                                else -> FocusTitle(hero, shelf, weather, state.isDefault, state.telik, fancy)
                             }
                         }
                     }

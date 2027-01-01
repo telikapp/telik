@@ -125,6 +125,8 @@ The owner moves the focus to the weather tile and the whole screen shows the wea
   and snow at three depths. Code draws it. The app has no picture files and no Apple artwork.
 - **FR-016**: The sky moves only while it shows and the effects are on. The light of the storm comes one time in 7 seconds.
 - **FR-018**: Rain breaks on the upper edge of the weather tile.
+- **FR-019**: The title, the program line, the picture and the color change in one step, with one fade time. They wait
+  for the picture for 0.7 s at most.
 - **FR-017**: A picture changes to the next one with a cross-fade. The last picture stays until the next one is ready. A
   picture on the screen is not replaced by another size of itself, and an app does not show the same link two times.
 
