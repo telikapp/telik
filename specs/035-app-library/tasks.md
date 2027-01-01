@@ -1,0 +1,15 @@
+# Tasks: The library of all apps for agents
+
+- [x] T001 Check each layer on the TV (the table in `plan.md`).
+- [ ] T002 [US1] `LibraryModel.kt` with unit tests.
+- [ ] T003 [US1] `KinoPubReader.kt` with unit tests (FR-002, FR-003, FR-004).
+- [ ] T004 [US1] `LibraryStore.kt` with unit tests of the format (FR-007).
+- [ ] T005 [US1] [US2] `LibraryTool.kt` with unit tests (FR-001, FR-008).
+- [ ] T006 [US1] `TvLibrary.kt`: the Android side.
+- [ ] T007 [US3] `WatchJournal.kt` with unit tests, the setting, the start in `AirPlayService` (FR-006).
+- [ ] T008 [US4] Time in apps.
+- [ ] T009 `docs/MCP.md`, the KinoPub recipe, changelog lines.
+- [ ] T010 The full local gate passes.
+- [ ] T011 [US1] Check on the TV: the first sync, a second sync, `library` (SC-001, SC-002).
+- [ ] T012 [US3] Check on the TV: the journal keeps a YouTube video.
+- [ ] T013 [US4] Check on the TV: the time in apps after the owner gives usage access.

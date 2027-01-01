@@ -49,6 +49,8 @@ class TvTools(private val context: Context, private val events: TvEvents) {
     private class Snapshot(val nodes: List<UiNode>, val infos: List<AccessibilityNodeInfo>, val pkg: String?)
     @Volatile private var last: Snapshot? = null
 
+    private val library = TvLibrary(context, events, actionLock, ::sessions)
+
     val all: List<McpTool> = listOf(
         McpTool("screen", "Current app/activity and compact UI tree: #id role \"text\" id=viewId [l,t,r,b] flags.",
             listOf("max?" to "integer:node limit, default 150")) { a -> screen(a.intOrNull("max") ?: 150) },
@@ -88,6 +90,8 @@ class TvTools(private val context: Context, private val events: TvEvents) {
                 "channels?" to "string:channel ids UC…, links, @handles or Takeout subscriptions.csv rows; one per line or comma separated"),
             action = true) { a -> youtubeSubscriptions(a.strOrNull("action") ?: "list", a.strOrNull("channels").orEmpty()) },
         powerTool(SleepTimerHost.get(context), ::power),
+        libraryTool(library),
+        librarySyncTool(library),
         McpTool("recipe", "Tested steps for an app (YouTube, KinoPub, Apple TV): find and play content, pause, seek, now playing.",
             listOf("package?" to "string:no package: list")) { a -> ToolResult(Recipes.text(a.strOrNull("package"))) },
         McpTool("debug", "adb data of the TV for debug: activity, window, media or logcat of a package. Needs network debugging.",
@@ -128,14 +132,6 @@ class TvTools(private val context: Context, private val events: TvEvents) {
     private fun service(): RemoteAccessibilityService = RemoteAccessibilityService.instance
         ?: throw ToolError(NO_ACCESSIBILITY)
 
-    private fun setViewIds(s: AccessibilityService, on: Boolean) {
-        val info = s.serviceInfo ?: return
-        val has = info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS != 0
-        if (has == on) return
-        info.flags = if (on) info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS else info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS.inv()
-        s.serviceInfo = info
-    }
-
     /** The node ids of the agent stay valid until the next screen or find, so other reads do not [remember]. */
     private fun snapshot(remember: Boolean = true): Snapshot {
         val s = service()
@@ -145,7 +141,6 @@ class TvTools(private val context: Context, private val events: TvEvents) {
         val roots = windows.mapNotNull { it.root }.ifEmpty { listOfNotNull(s.rootInActiveWindow) }
         val nodes = ArrayList<UiNode>()
         val infos = ArrayList<AccessibilityNodeInfo>()
-        val rect = Rect()
         var visited = 0
         for (root in roots) {
             val stack = ArrayDeque<AccessibilityNodeInfo>()
@@ -153,18 +148,7 @@ class TvTools(private val context: Context, private val events: TvEvents) {
             while (stack.isNotEmpty() && visited < MAX_VISIT) {
                 val n = stack.removeLast()
                 visited++
-                n.getBoundsInScreen(rect)
-                val u = UiNode(
-                    cls = n.className?.toString().orEmpty(),
-                    text = n.text?.toString(),
-                    desc = n.contentDescription?.toString(),
-                    viewId = n.viewIdResourceName,
-                    left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom,
-                    visible = n.isVisibleToUser, focused = n.isFocused || n.isAccessibilityFocused,
-                    clickable = n.isClickable, focusable = n.isFocusable, scrollable = n.isScrollable,
-                    editable = n.isEditable, checkable = n.isCheckable, checked = n.isChecked,
-                    selected = n.isSelected, enabled = n.isEnabled, hint = n.hintText?.toString(),
-                )
+                val u = n.toUi()
                 if (UiTree.keep(u)) { nodes += u; infos += n }
                 for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let(stack::addLast)
             }
@@ -656,4 +640,28 @@ class TvTools(private val context: Context, private val events: TvEvents) {
             "android.intent.action.FACTORY_RESET", "android.intent.action.MASTER_CLEAR", Intent.ACTION_CALL,
         )
     }
+}
+
+/** View ids cost time in each app, so only the tools turn them on. */
+internal fun setViewIds(s: AccessibilityService, on: Boolean) {
+    val info = s.serviceInfo ?: return
+    val has = info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS != 0
+    if (has == on) return
+    info.flags = if (on) info.flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS else info.flags and AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS.inv()
+    s.serviceInfo = info
+}
+
+internal fun AccessibilityNodeInfo.toUi(): UiNode {
+    val rect = Rect().also(::getBoundsInScreen)
+    return UiNode(
+        cls = className?.toString().orEmpty(),
+        text = text?.toString(),
+        desc = contentDescription?.toString(),
+        viewId = viewIdResourceName,
+        left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom,
+        visible = isVisibleToUser, focused = isFocused || isAccessibilityFocused,
+        clickable = isClickable, focusable = isFocusable, scrollable = isScrollable,
+        editable = isEditable, checkable = isCheckable, checked = isChecked,
+        selected = isSelected, enabled = isEnabled, hint = hintText?.toString(),
+    )
 }

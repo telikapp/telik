@@ -122,6 +122,8 @@ object Prefs {
     val SHORTCUTS_ENABLED = bool("shortcuts_enabled", false)
     /** Spec 011: the MCP server for agents on the local network. Off by default (FR-009). */
     val MCP_ENABLED = bool("mcp_enabled", false)
+    /** Spec 035: the journal of what plays, for the agent. Off by default (FR-006). */
+    val WATCH_JOURNAL = bool("watch_journal", false)
     /** Spec 012: the Cloudflare tunnel for claude.ai. Off by default (FR-002). */
     val CLOUD_ENABLED = bool("cloud_enabled", false)
     /** Spec 017: iPhone notifications over Bluetooth LE. Off by default (FR-007). */

@@ -17,6 +17,8 @@ data class WatchNextItem(
     val lastEngagedMillis: Long,
     val positionMillis: Long,
     val durationMillis: Long,
+    /** `WatchNextPrograms.WATCH_NEXT_TYPE_*`: 0 is a started program. */
+    val type: Int = WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE,
 ) {
     /** 0..1, or null when the app gives no position or no length. */
     val progress: Float?
@@ -53,6 +55,7 @@ object ContinueWatching {
             WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS,
             WatchNextPrograms.COLUMN_DURATION_MILLIS,
             WatchNextPrograms.COLUMN_BROWSABLE,
+            WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE,
         )
         return try {
             context.contentResolver.query(WatchNextPrograms.CONTENT_URI, cols, null, null, null)?.use { c ->
@@ -73,6 +76,7 @@ object ContinueWatching {
                         lastEngagedMillis = if (c.isNull(9)) 0 else c.getLong(9),
                         positionMillis = if (c.isNull(10)) 0 else c.getLong(10),
                         durationMillis = if (c.isNull(11)) 0 else c.getLong(11),
+                        type = if (c.isNull(13)) WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE else c.getInt(13),
                     )
                 }
                 // Counts for each app, no titles (FR-012): items, items with no link, items with no art.

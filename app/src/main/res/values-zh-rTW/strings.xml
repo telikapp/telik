@@ -354,6 +354,8 @@
     <string name="setting_shortcuts_renew_desc">舊權杖將失效。</string>
     <string name="section_mcp">代理程式控制 (MCP)</string>
     <string name="setting_mcp">由 AI 代理程式控制</string>
+    <string name="setting_watch_journal">觀看紀錄</string>
+    <string name="setting_watch_journal_desc">Telik 會記錄各應用程式播放內容的標題與時間，讓代理程式能回答你看過什麼。紀錄只保存在電視上，關閉後即刪除。</string>
     <string name="setting_mcp_desc">同一網路中電腦上的代理程式（例如 Claude Code）可透過 MCP 讀取畫面、開啟 App 及按下按鍵。需要權杖與無障礙存取權。預設關閉。</string>
     <string name="setting_iphone">iPhone 通知</string>
     <string name="setting_iphone_desc">iPhone 的通知會透過藍牙顯示在電視右上角，蓋在任何 App 上方，iPhone 不需安裝 App。預設關閉。</string>

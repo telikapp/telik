@@ -129,6 +129,26 @@ The `power` tool uses the same sleep timer as the Home screen. Example: "turn th
 - One minute before the end, the TV shows a warning. OK on the remote adds 30 minutes.
 - The timer needs the same token as all other tools.
 
+### The library: what the user watched
+
+`library` joins all sources in one answer. It does not touch the screen.
+
+| Call | Answer |
+|------|--------|
+| `{}` | The watched titles, newest first: time, app, title, episode, position, link |
+| `{"list": "continue"}` | The unfinished titles |
+| `{"list": "new"}` | The next episodes, and the KinoPub series with unwatched episodes |
+| `{"list": "suggested"}` | The rows that the apps offer |
+| `{"list": "apps", "days": 7}` | The time in each app. Needs usage access |
+
+- `package`, `query`, `days` and `max` limit the answer.
+- `library_sync` reads the KinoPub history and series list from the KinoPub app on the TV. It uses the login of the
+  app and adds no device to the account. The TV shows KinoPub for some seconds, then Home.
+- `library_sync` does not start while something plays. Later calls read only the new part.
+- Netflix, Prime Video and YouTube Music give no history. For them, turn on **Watch journal** in the agent settings of
+  Telik. It is off by default and starts with the moment you turn it on.
+- The library stays on the TV. `{"what": "forget"}` deletes it.
+
 ### YouTube subscriptions
 
 The YouTube tile shows the new videos of the channels in this list. Telik reads the public feed of each channel. It
@@ -156,5 +176,7 @@ needs no Google account and no API key. With an empty list, the tile shows Conti
 | `media` | Telik notification access |
 | `tv_rows` | The TV listings permission. Apps show only rows that a launcher can read |
 | `debug` | Network debugging on the TV and one approval of the Telik adb key |
+| `library` | The TV listings permission. `apps` needs usage access |
+| `library_sync` | Telik accessibility access and notification access |
 | `power` | Telik accessibility access for standby and the sleep timer |
 | `apps`, `app_info`, `launch`, `open`, `search`, `recipe`, `youtube_subscriptions` | Nothing more |

@@ -386,6 +386,8 @@
     <string name="setting_shortcuts_renew_desc">The old token stops working.</string>
     <string name="section_mcp">Agent control (MCP)</string>
     <string name="setting_mcp">Control by AI agents</string>
+    <string name="setting_watch_journal">Watch journal</string>
+    <string name="setting_watch_journal_desc">Telik keeps the title and the time of what plays in any app, so an agent can answer what you watched. It stays on the TV. Turning it off deletes it.</string>
     <string name="setting_mcp_desc">An agent on a computer in this network, for example Claude Code, reads the screen, opens apps and presses keys through MCP. Needs the token and accessibility access. Off by default.</string>
     <string name="setting_iphone">iPhone notifications</string>
     <string name="setting_iphone_desc">Notifications of your iPhone show at the top right of the TV over any app. They come over Bluetooth, with no app on the iPhone. Off by default.</string>

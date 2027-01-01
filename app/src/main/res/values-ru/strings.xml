@@ -386,6 +386,8 @@
     <string name="setting_shortcuts_renew_desc">Старый токен перестанет работать.</string>
     <string name="section_mcp">Управление агентом (MCP)</string>
     <string name="setting_mcp">Управление ИИ-агентами</string>
+    <string name="setting_watch_journal">Журнал просмотров</string>
+    <string name="setting_watch_journal_desc">Telik записывает название и время того, что играет в любом приложении, чтобы агент мог ответить, что вы смотрели. Журнал хранится только на телевизоре. При выключении он удаляется.</string>
     <string name="setting_mcp_desc">Агент на компьютере в этой сети, например Claude Code, читает экран, открывает приложения и нажимает кнопки через MCP. Нужны токен и доступ к специальным возможностям. По умолчанию выключено.</string>
     <string name="setting_iphone">Уведомления iPhone</string>
     <string name="setting_iphone_desc">Уведомления вашего iPhone показываются справа сверху поверх любого приложения. Они приходят по Bluetooth, на iPhone ничего ставить не нужно. По умолчанию выключено.</string>
