@@ -70,7 +70,7 @@ internal fun Backdrop(
         pkg != null -> appColor?.let { Color(it) }
         else -> info?.entry?.accent()?.first()
     } ?: IdleGlow
-    val glow by animateColorAsState(target, tween(if (fancy) 600 else 0), label = "glow")
+    val glow by animateColorAsState(target, tween(if (fancy) FADE_MS else 0), label = "glow")
     // Spec 034 US3: the night tone.
     val tone = if (night.value) 0.12f else 0.30f
     val shelfAlpha = if (fancy) 0.8f else 0.6f
@@ -118,12 +118,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawArt(image: Imag
  * The Top Shelf art (US5, US8), cropped to the shelf shape and faded to the left (title) and to
  * the bottom (rows). It is made once for each art, on a background thread, in a software canvas.
  */
-private object ShelfBake {
+internal object ShelfBake {
     private const val W = 1306 // the shelf box in px: 0.68 of 1920 by 0.78 of 1080
     private const val H = 842
     private val cache = object : android.util.LruCache<android.graphics.Bitmap, ImageBitmap>(3) {}
 
     fun peek(art: android.graphics.Bitmap?): ImageBitmap? = art?.let { cache.get(it) }
+
+    fun prepare(art: android.graphics.Bitmap) {
+        if (peek(art) == null) bake(art)
+    }
 
     fun bake(art: android.graphics.Bitmap): ImageBitmap {
         val out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888)
