@@ -1,1 +1,2 @@
 Weather tile: in focus, the whole screen shows a living sky with clouds, rain, snow, stars and the sun.
+Telik no longer stops at the start when both the TV remote and the iPhone are connected.
