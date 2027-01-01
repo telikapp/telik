@@ -461,39 +461,47 @@ object IphoneLink {
     private fun run(gatt: BluetoothGatt, refusals: Int) {
         if (client != gatt) return
         val op = ops.firstOrNull() ?: run { busy = false; return }
-        // FR-008: Android can apply the closed handles of the TV remote to this link. Then it throws on each try.
-        var blocked = false
-        val done = try {
-            op(gatt)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "gatt operation blocked: ${e.javaClass.simpleName}")
-            blocked = true
-            false
-        }
-        if (done) {
-            ops.removeFirst()
-            return
+        val blocked = when (tryOp(gatt, op)) {
+            true -> {
+                ops.removeFirst()
+                return
+            }
+            null -> true
+            false -> false
         }
         if (!blocked && refusals + 1 < MAX_REFUSALS) {
             handler.postDelayed({ run(gatt, refusals + 1) }, RETRY_OP_MS)
-            return
+        } else {
+            giveUp(gatt, blocked)
         }
-        Log.w(TAG, "gatt operation refused: code=$lastCode")
+    }
+
+    /**
+     * Null when Android blocks the operation. FR-008: Android can apply the closed handles of the TV remote to this
+     * link, and then it throws on each try.
+     */
+    private fun tryOp(gatt: BluetoothGatt, op: (BluetoothGatt) -> Boolean): Boolean? = try {
+        op(gatt)
+    } catch (e: SecurityException) {
+        Log.w(TAG, "gatt operation blocked: ${e.javaClass.simpleName}")
+        null
+    }
+
+    private fun giveUp(gatt: BluetoothGatt, blocked: Boolean) {
+        if (!blocked) Log.w(TAG, "gatt operation refused: code=$lastCode")
         val ctx = app
         if (ctx != null && LinkRules.newClient(_state.value.status == Status.CONNECTED, stalls)) {
             // Spec 029: after a write fails during the encryption of the link, the client refuses every operation.
             stalls++
             newClient(ctx, gatt)
-            return
-        }
-        if (ctx != null && blocked) {
+        } else if (ctx != null && blocked) {
             // The queue waits, and a new client tries again later. The link stays.
             handler.postDelayed({ if (client == gatt) newClient(ctx, gatt) }, gatt, SLOW_MS)
-            return
+        } else {
+            ops.removeFirst()
+            busy = false
+            next(gatt)
         }
-        ops.removeFirst()
-        busy = false
-        next(gatt)
     }
 
     private fun newClient(ctx: Context, old: BluetoothGatt) {
