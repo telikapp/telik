@@ -24,3 +24,4 @@ Paths are relative to `app/src/main/kotlin/io/github/henry753951/airplayremote/`
   drops of the old code caused that.
 - [x] T012 [US3] Check on the TV: the remote shows `not an iPhone` once and keeps working. 2026-12-07 at 18:15 and
   18:22: the log shows one `not an iPhone: ignored=1`. The link of the remote stays up.
+- [ ] T013 Catch the blocked operation (FR-008). Check on the TV: a start with the remote and the iPhone in the link gives no crash.
