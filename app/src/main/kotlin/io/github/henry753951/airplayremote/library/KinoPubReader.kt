@@ -139,13 +139,14 @@ class KinoPubReader(private val ui: AppScreen, private val zone: ZoneId = ZoneId
         LocalDateTime.parse(text.trim(), DATE).atZone(zone).toInstant().toEpochMilli()
     }.getOrNull()
 
-    /** The badge is in the column of its title. Only the title or the badge of a cut card can show. */
+    /** The badge comes before the next title, with hidden nodes between, and in the column of its title. Only the title or the badge of a cut card can show. */
     private fun cards(nodes: List<UiNode>): List<SeriesEntry> {
         val out = ArrayList<SeriesEntry>()
         nodes.forEachIndexed { i, n ->
             val title = n.text?.trim()
             if (id(n) != "text" || title.isNullOrEmpty()) return@forEachIndexed
-            val badge = nodes.getOrNull(i + 1)?.takeIf { id(it) == "badge_notification" && it.left >= n.left && it.left <= n.right }
+            val badge = nodes.drop(i + 1).takeWhile { id(it) != "text" }
+                .firstOrNull { id(it) == "badge_notification" && it.left >= n.left && it.left <= n.right }
             out += SeriesEntry(title, badge?.text?.trim()?.toIntOrNull())
         }
         return out

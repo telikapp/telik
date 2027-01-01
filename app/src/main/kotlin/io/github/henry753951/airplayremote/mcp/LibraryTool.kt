@@ -62,7 +62,7 @@ internal fun librarySyncTool(src: LibrarySource) = McpTool(
     listOf(
         "what?" to "enum(all|history|series|forget):default all. forget deletes the stored library",
         "full?" to "boolean:read all the history again, default false",
-        "seconds?" to "integer:time limit, 10-50, default 40",
+        "seconds?" to "integer:time limit, 10-90, default 40",
     ),
     action = true,
 ) { a ->
@@ -71,7 +71,7 @@ internal fun librarySyncTool(src: LibrarySource) = McpTool(
             src.forget()
             ToolResult("the stored library is deleted")
         }
-        "all", "history", "series" -> ToolResult(src.sync(what, a.boolOr("full", false), (a.intOrNull("seconds") ?: 40).coerceIn(10, 50)))
+        "all", "history", "series" -> ToolResult(src.sync(what, a.boolOr("full", false), (a.intOrNull("seconds") ?: 40).coerceIn(10, 90)))
         else -> throw ToolError("unknown what: $what")
     }
 }
@@ -98,7 +98,7 @@ private class LibraryView(
     }
 
     fun news(): String {
-        val next = src.watchNext().filter { !it.started }.map { it.entry }
+        val next = src.watchNext().filter { !it.started }.map { it.entry }.sortedByDescending { it.at }
         val lines = if (app != null && app != KINOPUB) emptyList() else data.series
             .filter { (it.unwatched ?: 0) > 0 && matches(it.title) }
             .map { "$KINOPUB ${quote(it.title)} unwatched=${it.unwatched}" }
@@ -130,14 +130,15 @@ private class LibraryView(
         val at = if (e.at > 0) format.format(Instant.ofEpochMilli(e.at).atZone(zone)) + " " else ""
         return at + e.app + " " + quote(e.title) + (e.part?.let { " " + quote(it) } ?: "") +
             (if (e.positionMs > 0) " pos=" + clock(e.positionMs) else "") +
-            (if (e.durationMs > 0) " len=" + clock(e.durationMs) else "") +
+            (if (e.durationMs >= 1_000) " len=" + clock(e.durationMs) else "") +
             (if (LibraryRules.finished(e)) " finished" else "") + (e.link?.let { " uri=$it" } ?: "")
     }
 
     /** FR-008: what the answer does not have. */
     private fun notes(): String = buildList {
         if (KINOPUB in src.installed()) {
-            add(age("KinoPub history", data.historyAt) + if (data.historyGap) ". It can have a gap: call library_sync full=true" else "")
+            val from = data.history.lastOrNull()?.let { ", goes back to " + format.format(Instant.ofEpochMilli(it.at).atZone(zone)).take(10) }.orEmpty()
+            add(age("KinoPub history", data.historyAt) + from + if (data.historyGap) ". It can have a gap: call library_sync full=true" else "")
         }
         val silent = NO_HISTORY.filter { it in src.installed() }
         if (silent.isNotEmpty()) {

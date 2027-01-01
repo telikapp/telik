@@ -43,6 +43,13 @@ object LibraryRules {
     /** YouTube adds long tracking parameters that the link does not need. */
     fun shortLink(uri: String): String = YOUTUBE.find(uri)?.value ?: uri
 
+    /** True when entries can be missing between two syncs. Entries older than the first sync are no gap. */
+    fun gap(old: LibraryData, read: ReadResult<WatchEntry>, full: Boolean): Boolean = when {
+        read.complete -> !full && old.historyGap
+        full -> old.history.isNotEmpty() && read.items.none { it in old.history }
+        else -> old.history.isNotEmpty()
+    }
+
     fun finished(e: WatchEntry): Boolean = e.durationMs > 0 && e.positionMs >= e.durationMs * FINISHED
 
     /**

@@ -80,6 +80,18 @@ class LibraryTest {
         assertEquals(setOf("A"), saved.map { it.title }.toSet())
     }
 
+    @Test fun aGapIsOnlyBetweenTwoSyncs() {
+        val a = WatchEntry(kino, "А", null, 1)
+        val b = WatchEntry(kino, "Б", null, 2)
+        val old = LibraryData(history = listOf(a))
+        assertFalse(LibraryRules.gap(LibraryData(), ReadResult(listOf(a), false), full = false))
+        assertTrue(LibraryRules.gap(old, ReadResult(listOf(b), false), full = false))
+        assertFalse(LibraryRules.gap(old, ReadResult(listOf(b), true), full = false))
+        assertTrue(LibraryRules.gap(old.copy(historyGap = true), ReadResult(listOf(b), true), full = false))
+        assertFalse(LibraryRules.gap(old, ReadResult(listOf(b, a), false), full = true))
+        assertTrue(LibraryRules.gap(old, ReadResult(listOf(b), false), full = true))
+    }
+
     @Test fun theFileKeepsEverything() {
         val d = LibraryData(
             listOf(WatchEntry(kino, "А \"Б\"", "S1E1", 5, 6, 7, "x://1"), WatchEntry(kino, "В", null, 4)), 9, true,
@@ -111,7 +123,7 @@ class LibraryTest {
     @Test fun theToolAnswersWithTheGaps() {
         val all = call("{}")
         assertTrue(all, all.startsWith("3 watched\n2024-10-03 00:00 tv \"Movie\" pos=0:50 len=1:40 uri=x://m"))
-        assertTrue(all, all.contains("read 1 min ago. It can have a gap"))
+        assertTrue(all, all.contains("read 1 min ago, goes back to 2024-09-25. It can have a gap"))
         assertTrue(all, all.contains("no history from com.netflix.ninja"))
         assertFalse(call("""{"days":3}""").contains("Блуи"))
         assertTrue(call("""{"query":"блу"}""").startsWith("1 watched"))
@@ -123,7 +135,7 @@ class LibraryTest {
 
     @Test fun theSyncHasALimit() {
         librarySyncTool(src).run(JSONObject("""{"what":"history","seconds":500}"""))
-        assertEquals("history false 50", src.synced)
+        assertEquals("history false 90", src.synced)
         librarySyncTool(src).run(JSONObject("""{"what":"forget"}"""))
         assertTrue(src.d.history.isEmpty())
     }

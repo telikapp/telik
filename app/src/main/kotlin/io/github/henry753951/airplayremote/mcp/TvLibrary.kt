@@ -95,11 +95,11 @@ internal class TvLibrary(
         store.update { d ->
             d.copy(
                 history = (r.items + d.history).distinct().sortedByDescending { it.at },
-                historyAt = now(), historyGap = if (full) !r.complete else d.historyGap || !r.complete,
+                historyAt = now(), historyGap = LibraryRules.gap(d, r, full),
             )
         }
         Log.i(TAG, "history: new=${r.items.size} complete=${r.complete}")
-        val note = if (r.complete) "" else " (the time was over: older entries can be missing, call again with full=true and more seconds)"
+        val note = if (r.complete) "" else " (the time was over: for older entries, call again with full=true and more seconds)"
         return "KinoPub history: ${(r.items - old.history.toSet()).size} new, ${data().history.size} in all$note"
     }
 

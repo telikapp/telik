@@ -115,7 +115,7 @@ class KinoPubReaderTest {
         val app = FakeApp(
             listOf(UiNode("ImageButton", null, "open", null, 0, 0, 99, 99)), listOf(node("nav_isee")), listOf(node("type_spinner"), node("gridview")),
             listOf(
-                listOf(node("text", "Блуи"), node("badge_notification", "5", left = 250, right = 290), node("text", "Конец", left = 300, right = 600)) + cut,
+                listOf(node("text", "Блуи"), node("text2"), node("badge_notification", "5", left = 250, right = 290), node("text", "Конец", left = 300, right = 600)) + cut,
                 listOf(node("text", "Симпсоны"), node("badge_notification", "23", left = 250, right = 290)),
             ),
         )
