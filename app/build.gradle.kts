@@ -37,8 +37,8 @@ android {
         applicationId = providers.gradleProperty("applicationIdOverride").getOrElse("io.github.henry753951.airplaytv")
         minSdk = 33
         targetSdk = 37
-        versionCode = providers.gradleProperty("versionCodeOverride").map(String::toInt).getOrElse(26)
-        versionName = "3.5.0"
+        versionCode = providers.gradleProperty("versionCodeOverride").map(String::toInt).getOrElse(27)
+        versionName = "3.5.1"
 
         externalNativeBuild {
             cmake {
