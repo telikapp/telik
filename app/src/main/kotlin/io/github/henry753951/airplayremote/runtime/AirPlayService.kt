@@ -63,6 +63,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -342,6 +343,17 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         lifecycleScope.launch {
             prefs.observe { this[Prefs.MCP_ENABLED] }.collect { on ->
                 if (on) mcp.start() else mcp.stop()
+            }
+        }
+        lifecycleScope.launch {
+            prefs.observe { this[Prefs.MCP_ENABLED] && this[Prefs.WATCH_JOURNAL] }.collectLatest { on ->
+                if (on) io.github.henry753951.airplayremote.library.JournalWatcher(this@AirPlayService).run()
+            }
+        }
+        lifecycleScope.launch {
+            // FR-006: turning the journal off deletes it.
+            prefs.observe { this[Prefs.WATCH_JOURNAL] }.collect { on ->
+                if (!on) io.github.henry753951.airplayremote.library.JournalWatcher.clear(this@AirPlayService)
             }
         }
         lifecycleScope.launch {

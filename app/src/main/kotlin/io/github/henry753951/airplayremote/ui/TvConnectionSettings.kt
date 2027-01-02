@@ -136,6 +136,7 @@ internal fun mcpItems(viewModel: MainViewModel): List<TvItem> {
             stringResource(R.string.setting_shortcuts_renew), stringResource(R.string.setting_shortcuts_renew_desc),
             onClick = { token = io.github.henry753951.airplayremote.mcp.McpToken.renew(ctx) },
         ),
+        toggle(viewModel, Prefs.WATCH_JOURNAL, R.string.setting_watch_journal, R.string.setting_watch_journal_desc),
     ) + cloudItems(viewModel, ip)
 }
 

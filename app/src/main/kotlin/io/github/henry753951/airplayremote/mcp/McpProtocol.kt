@@ -20,7 +20,7 @@ class ToolResult(val text: String, val image: Pair<String, String>? = null, val 
 }
 
 /** An error that a tool gives back to the agent as text, not as a protocol error. */
-class ToolError(message: String) : Exception(message)
+class ToolError(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * One MCP tool. [params] is a compact schema: name to "type:description", a `?` after the name for an optional

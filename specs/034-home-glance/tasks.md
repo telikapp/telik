@@ -29,4 +29,5 @@
 - [ ] T009 Check on the TV: the night tone after 23:00, music from the iPhone, two or more
   battery devices, the widgets on a row of their own, 12-hour time, a long name.
 - [ ] T010 The owner accepts the look (SC-002).
-- [ ] T020 [US7] One step for the title and the picture (`HomeHero.kt`, FR-019). Check on the TV with a screen recording.
+- [x] T020 [US7] One step for the title and the picture (`HomeHero.kt`, FR-019). Check on the TV with a screen recording.
+  2027-01-01: in the recording the title and the picture fade together. Frame time: median 40-44 ms, as before.
