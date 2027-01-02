@@ -10,9 +10,10 @@
 - [x] T008 [US4] Time in apps.
 - [x] T009 `docs/MCP.md`, the KinoPub recipe, changelog lines.
 - [x] T010 The full local gate passes.
-- [ ] T011 [US1] Check on the TV: the first sync, a second sync, `library` (SC-001, SC-002).
+- [x] T011 [US1] Check on the TV: the first sync, a second sync, `library` (SC-001, SC-002).
   2027-01-01: the first sync gave 140 entries back to 2026-09-27 in 46 s, the second took 6 s, `library` took 0.2 s.
-  Open: the number of unwatched episodes after its fix.
-- [ ] T012 [US3] Check on the TV: the journal keeps a YouTube video.
+  2027-01-02: 17 series, each with its number of unwatched episodes, 17 s for both lists.
+- [x] T012 [US3] Check on the TV: the journal keeps a YouTube video. 2027-01-02: title, channel and position.
+- [ ] T014 [US3] Check on the TV: what Netflix and Prime Video give to the journal.
 - [x] T013 [US4] Check on the TV: the time in apps after the owner gives usage access. 2027-01-02: five apps
   with their time, 0.1 s.
