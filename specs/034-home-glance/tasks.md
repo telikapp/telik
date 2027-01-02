@@ -24,6 +24,9 @@
   2026-12-31: all 14 scenes rendered on the TV hardware. Clouds at night seen on the Home screen: 257 frames in 5 seconds.
 - [x] T017 [US8] Change the pictures with a cross-fade and show each picture one time. Check on a recording of the TV.
   2026-12-31: no empty screen and no picture two times. The full gate: exit 0, 371 tests.
+- [x] T018 [US8] Draw the sky in the look of Apple Weather in place of the landscapes. All 14 scenes drawn on the Mac.
+- [ ] T019 [US8] Check the new sky on the TV: the motion, the frame time and the rain on the edge of the tile.
 - [ ] T009 Check on the TV: the night tone after 23:00, music from the iPhone, two or more
   battery devices, the widgets on a row of their own, 12-hour time, a long name.
 - [ ] T010 The owner accepts the look (SC-002).
+- [ ] T020 [US7] One step for the title and the picture (`HomeHero.kt`, FR-019). Check on the TV with a screen recording.

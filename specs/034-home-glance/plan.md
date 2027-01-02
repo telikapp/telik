@@ -36,6 +36,6 @@ Paths are in `app/src/main/kotlin/io/github/henry753951/airplayremote/launcher/u
 ## Constitution Check
 
 The change adds no network use, no permission and no log line. The check on a real TV stays an open task.
-- `WeatherArt` draws the landscape one time into a 1280×720 bitmap on a background thread. `WeatherMotion` draws the moving
-  parts in the draw phase, and `WeatherBackdrop` joins them.
+- `CloudTexture` makes one cloud picture from noise that repeats from side to side, on a background thread. `WeatherSky`
+  draws the sky and moves this picture at two speeds. `WeatherFall` draws the rain, the snow and the stars.
 - `ArtFade` holds the two pictures of a cross-fade. `rememberSettledArt` picks one size for each link.

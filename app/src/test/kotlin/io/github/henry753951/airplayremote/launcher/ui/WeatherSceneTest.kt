@@ -22,7 +22,11 @@ class WeatherSceneTest {
     }
 
     @Test fun `a drop that leaves the screen comes back`() {
-        listOf(0f, 0.4f, 1f, 7.25f, 9000.5f).forEach { assertTrue(WeatherMotion.wrap(it) in 0f..1f) }
-        assertEquals(0.25f, WeatherMotion.wrap(7.25f))
+        listOf(0f, 0.4f, 1f, 7.25f, 9000.5f).forEach { assertTrue(WeatherFall.wrap(it) in 0f..1f) }
+        assertEquals(0.25f, WeatherFall.wrap(7.25f))
+    }
+
+    @Test fun `the cloud picture has no seam`() {
+        for (y in 0..6) assertEquals(CloudTexture.noise(0.3f, y + 0.4f, 5, 7), CloudTexture.noise(5.3f, y + 0.4f, 5, 7), 1e-3f)
     }
 }
