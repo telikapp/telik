@@ -14,4 +14,5 @@
   2027-01-01: the first sync gave 140 entries back to 2026-09-27 in 46 s, the second took 6 s, `library` took 0.2 s.
   Open: the number of unwatched episodes after its fix.
 - [ ] T012 [US3] Check on the TV: the journal keeps a YouTube video.
-- [ ] T013 [US4] Check on the TV: the time in apps after the owner gives usage access.
+- [x] T013 [US4] Check on the TV: the time in apps after the owner gives usage access. 2027-01-02: five apps
+  with their time, 0.1 s.
