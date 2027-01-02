@@ -51,6 +51,9 @@ Bluetooth".
   This removes the drop and the restart of spec 017 plan D8 and spec 028 FR-002. In the TV check on 2026-12-07, iOS
   stopped to connect after 13 drops. Then the iPhone needed Bluetooth off and on. Apple says that ANCS is not always
   present, and that Service Changed tells when it comes.
+- **FR-008**: An operation that Android blocks with a `SecurityException` does not stop Telik. Telik opens a new GATT
+  client, at most 3 times at once, and then every 30 s. It closes an old client 2 s later than it opens the next one.
+  The TV check on 2027-01-01: the remote linked first, then the iPhone, and Telik stopped 17 times in 31 seconds.
 - **FR-004**: The log holds the adapter state and the error codes only.
 
 ## Success Criteria
